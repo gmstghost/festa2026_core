@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>홀짝 게임 (DB 연동 예시)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/black-han-sans@5.3.1/index.css">
+<style>
+  :root{--cobalt:#2238D6;--cobalt-2:#1A2CB0;--ink:#10153D;--ticket:#FFD83A;--c:#4FC3FF;
+    --display:"Black Han Sans","Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;
+    --body:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--cobalt);color:#fff;font-family:var(--body);display:flex;align-items:center;justify-content:center;text-align:center}
+  main{width:min(720px,94vw);padding:24px}
+  h1{font-family:var(--display);font-weight:400;font-size:clamp(48px,9vw,96px);line-height:1;margin:0 0 12px}
+  p{font-size:20px;margin:0 0 24px;opacity:.9}
+  .row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  button{font:inherit;border:0;border-radius:18px;cursor:pointer}
+  .big{background:var(--ticket);color:var(--ink);font-weight:800;font-size:26px;padding:20px 44px}
+  .pick{background:var(--cobalt-2);color:#fff;font-family:var(--display);font-size:56px;width:180px;height:150px;box-shadow:inset 0 0 0 4px var(--c)}
+  .pick:active{transform:translateY(2px)}
+  .hand{font-family:var(--display);font-size:clamp(90px,18vw,160px);line-height:1;color:var(--ticket);min-height:1.1em}
+  .meta{font-size:18px;font-weight:700;opacity:.8;margin-bottom:8px}
+  .score{font-family:var(--display);font-size:clamp(80px,16vw,150px);line-height:1;color:var(--ticket)}
+  [hidden]{display:none!important}
+  button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+  <!-- 시작 화면 -->
+  <section id="s-start">
+    <h1>홀짝</h1>
+    <p>구슬 개수가 홀수일까, 짝수일까? 5판, 맞힐 때마다 20점.</p>
+    <button class="big" id="btn-start" type="button">시작하기</button>
+  </section>
+
+  <!-- 게임 화면 -->
+  <section id="s-play" hidden>
+    <div class="meta" id="round"></div>
+    <div class="hand" id="hand" aria-live="polite">?</div>
+    <p id="play-msg">홀일까, 짝일까?</p>
+    <div class="row">
+      <button class="pick" type="button" data-pick="1">홀</button>
+      <button class="pick" type="button" data-pick="0">짝</button>
+    </div>
+  </section>
+
+  <!-- 결과 화면 -->
+  <section id="s-end" hidden>
+    <div class="meta">내 점수</div>
+    <div class="score" id="final"></div>
+    <p id="end-msg">점수를 저장하고 있어요…</p>
+  </section>
+</main>
+
+<!-- ① 이 두 줄만 넣으면 DB 연동 끝 (config.js 와 booth-sdk.js 는 같은 폴더에) -->
+<script src="config.js"></script>
+<script src="booth-sdk.js"></script>
+<script>
+(function () {
+  var ROUNDS = 5, PER = 20;
+  var $ = function (id) { return document.getElementById(id); };
+  var round = 0, score = 0, locked = false;
+
+  // ② 게임 id 로 시작 (config.js 의 games 에 있는 id)
+  BoothSDK.init({ game: 'oddeven' }).catch(function (e) { alert(e.message); });
+
+  function show(id) { ['s-start', 's-play', 's-end'].forEach(function (s) { $(s).hidden = s !== id; }); }
+
+  $('btn-start').addEventListener('click', function () {
+    // ③ 학번 입력 → 입장 확인 → 이미 했는지 확인 → 시도 1회 차감
+    BoothSDK.askStudentId({ title: '학번을 입력하세요' }).then(function (player) {
+      if (!player) return;                       // 닫기를 누르면 null
+      round = 0; score = 0;
+      show('s-play');
+      nextRound();
+    });
+  });
+
+  function nextRound() {
+    round++;
+    locked = false;
+    $('round').textContent = round + ' / ' + ROUNDS + '판   지금 ' + score + '점';
+    $('hand').textContent = '?';
+    $('play-msg').textContent = '홀일까, 짝일까?';
+  }
+
+  document.querySelectorAll('[data-pick]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (locked) return;
+      locked = true;
+      var n = 1 + Math.floor(Math.random() * 9);
+      var right = (n % 2) === Number(b.dataset.pick);
+      if (right) score += PER;
+      $('hand').textContent = n + '개';
+      $('play-msg').textContent = right ? '정답! +' + PER + '점' : '아쉬워요';
+      setTimeout(function () { if (round >= ROUNDS) finish(); else nextRound(); }, 1100);
+    });
+  });
+
+  function finish() {
+    show('s-end');
+    $('final').textContent = score;
+    $('end-msg').textContent = '점수를 저장하고 있어요…';
+    // ④ 점수 저장 (끊겨 있으면 이 기기에 보관했다가 연결되면 자동 전송)
+    BoothSDK.submitScore(score).then(function (r) {
+      $('end-msg').textContent = r.ok ? '저장했어요! 입구 키오스크에서 내 총점을 볼 수 있어요.' : r.msg;
+      setTimeout(function () { show('s-start'); }, 5000);
+    });
+  }
+})();
+</script>
+</body>
+</html>

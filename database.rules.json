@@ -1,0 +1,35 @@
+{
+  "rules": {
+    ".read": true,
+    "settings": {
+      ".write": true
+    },
+    "roster": {
+      ".write": true,
+      "$sid": {
+        ".validate": "$sid.matches(/^[0-9]+$/) && $sid.length <= 12 && newData.isString() && newData.val().length <= 40"
+      }
+    },
+    "players": {
+      ".write": true,
+      "$sid": {
+        ".validate": "$sid.matches(/^[0-9]+$/) && $sid.length <= 12 && newData.hasChild('at')"
+      }
+    },
+    "scores": {
+      ".write": true,
+      "$game": {
+        ".validate": "$game.matches(/^[a-z0-9_]+$/)",
+        "$sid": {
+          ".validate": "$sid.matches(/^[0-9]+$/) && $sid.length <= 12 && newData.hasChildren(['score', 'at']) && newData.child('score').isNumber() && newData.child('score').val() >= 0"
+        }
+      }
+    },
+    "log": {
+      ".write": true
+    },
+    "$other": {
+      ".write": false
+    }
+  }
+}
