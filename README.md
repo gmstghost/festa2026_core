@@ -43,6 +43,7 @@ DB는 **Firebase Realtime Database 무료(Spark) 요금제**를 씁니다. 카�
 | `game-example.html` | SDK로 만든 홀짝 게임 예시. 그대로 써도 되고 연동 방법을 참고해도 돼요. |
 | `python/booth_db.py` | 파이썬 게임 연동 모듈 (자세 따라하기). 표준 라이브러리만 써서 설치할 것 없음. |
 | `database.rules.json` | Firebase 보안 규칙 (콘솔에 붙여넣기) |
+| `CONTRIBUTING.md` | 게임 DB 연동 가이드 (새 게임 추가, REST 직접 연동, 테스트) |
 | `vendor/` | Firebase 라이브러리 사본. 인터넷 CDN이 막혀도 동작하도록 같이 둡니다. |
 
 ## 0. 먼저 둘러보기 (데모 모드)
@@ -124,6 +125,8 @@ firebase: {
 ## 4. 게임 연동
 
 게임 id는 `config.js`의 `games`에 있는 값을 씁니다: `laser`, `pose`, `oddeven`, `bullet`, `rps`
+
+> 새 게임 추가, 다른 언어(Unity, C# 등) 직접 연동, 테스트 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)를 보세요.
 
 ### 4-1. HTML/JS 게임 (홀짝, 탄막 피하기)
 
