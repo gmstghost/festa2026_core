@@ -120,6 +120,14 @@ a{color:inherit}
 .k-free.empty{font-family:var(--body);font-size:22px;letter-spacing:0;color:rgba(255,255,255,.45);font-weight:600}
 .k-msg{min-height:2.8em;margin:18px 0 0;font-size:clamp(18px,1.8vw,26px);font-weight:700}
 .k-msg.err{color:#FFC2D3}
+.k-name-form{display:grid;gap:14px;max-width:640px}
+.k-name-in{height:clamp(74px,9vw,120px);border-radius:16px;border:0;background:var(--cobalt-2);box-shadow:inset 0 0 0 3px var(--ticket);padding:0 24px;font-family:var(--display);font-size:clamp(36px,4.6vw,68px);color:var(--ticket);width:100%}
+.k-name-in::placeholder{font-family:var(--body);font-size:22px;color:rgba(255,255,255,.45);font-weight:600}
+.k-name-in:focus{outline:none;box-shadow:inset 0 0 0 4px var(--ticket)}
+.k-name-sid{font-family:var(--display);color:var(--ticket)}
+.k-name-act{display:flex;gap:12px}
+.k-name-act .btn{height:clamp(58px,7vh,76px);padding:0 28px;font-size:clamp(18px,1.8vw,24px);border-radius:16px}
+.k-name-act .btn.yellow{flex:1}
 .k-pad .key{height:clamp(66px,11.5vh,112px);font-size:clamp(30px,3.6vw,48px);border-radius:20px}
 .k-pad .key.go,.k-pad .key.del{font-size:clamp(18px,2vw,28px)}
 .shake{animation:shake .32s}
@@ -333,11 +341,6 @@ function ls(key, val) {
     if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(val));
   } catch (e) { return null; }
 }
-function displayName(sid, masked) {
-  var n = C.nameOf(sid);
-  if (!n) return '';
-  return masked ? C.maskName(n) : n;
-}
 function idRuleText() {
   var s = C.settings;
   return s.idMin === s.idMax ? s.idMin + '자리' : s.idMin + '~' + s.idMax + '자리';
@@ -523,7 +526,7 @@ function viewHome() {
 /* ===== 입장 키오스크 ================================================== */
 function viewKiosk() {
   setTheme('blue', 'kiosk');
-  var buf = '', busy = false, showing = false, timer = null;
+  var buf = '', busy = false, showing = false, timer = null, naming = null, nameTimer = null;
   app.innerHTML =
     '<div class="kiosk">' +
       '<header class="k-top"><span class="k-brand">' + esc(C.settings.title) + '</span><span class="k-tools"><span class="conn"></span><button type="button" class="k-exit" data-act="exit">관리</button></span></header>' +
@@ -531,9 +534,18 @@ function viewKiosk() {
         '<section class="k-left">' +
           '<div class="k-entry">' +
             '<h1 class="k-h1">학번을 입력하세요</h1>' +
-            '<p class="k-sub">입장 등록도, 내 점수 확인도 여기서 해요.</p>' +
+            '<p class="k-sub">입장 등록도, 내 점수 확인도 여기서 해요. 처음이면 이름도 받아요.</p>' +
             '<div class="k-display" aria-label="입력한 학번"></div>' +
             '<p class="k-msg" role="status" aria-live="polite"></p>' +
+          '</div>' +
+          '<div class="k-namestep" hidden>' +
+            '<h1 class="k-h1">이름을 입력하세요</h1>' +
+            '<p class="k-sub">처음 한 번만 입력해요. 학번 <span class="k-name-sid num"></span>의 이름이 순위표에 나와요.</p>' +
+            '<form class="k-name-form" autocomplete="off" novalidate>' +
+              '<input class="k-name-in" name="name" maxlength="20" placeholder="예: 김하늘" aria-label="이름" autocomplete="off" spellcheck="false">' +
+              '<div class="k-name-act"><button type="button" class="btn ghost" data-act="name-back">이전</button><button type="submit" class="btn yellow">입장 등록</button></div>' +
+            '</form>' +
+            '<p class="k-msg k-name-msg" role="status" aria-live="polite"></p>' +
           '</div>' +
           '<div class="k-result" hidden></div>' +
         '</section>' +
@@ -541,7 +553,8 @@ function viewKiosk() {
       '</main>' +
     '</div>';
   mountConn();
-  var disp = $('.k-display'), msg = $('.k-msg'), entry = $('.k-entry'), result = $('.k-result');
+  var disp = $('.k-display'), msg = $('.k-entry .k-msg'), entry = $('.k-entry'), result = $('.k-result');
+  var nameStep = $('.k-namestep'), nameForm = $('.k-name-form'), nameIn = $('.k-name-in'), nameMsg = $('.k-name-msg'), padBox = $('.k-pad');
 
   function renderDisplay() {
     var s = C.settings;
@@ -554,17 +567,45 @@ function viewKiosk() {
     }
   }
   function setMsg(t, kind) { msg.textContent = t || ''; msg.className = 'k-msg' + (kind ? ' ' + kind : ''); }
+  function setNameMsg(t, kind) { nameMsg.textContent = t || ''; nameMsg.className = 'k-msg k-name-msg' + (kind ? ' ' + kind : ''); }
   function reset() {
     clearInterval(timer); timer = null;
-    showing = false; buf = '';
+    clearTimeout(nameTimer); nameTimer = null;
+    showing = false; buf = ''; naming = null;
     result.hidden = true; result.innerHTML = '';
+    nameStep.hidden = true; nameIn.value = ''; setNameMsg('');
+    padBox.hidden = false;
     entry.hidden = false;
     setMsg(''); renderDisplay();
+  }
+  /* 처음 등록하는 학번: 이름 받기 (60초 동안 입력이 없으면 처음으로) */
+  function bumpNameTimer() {
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(function () { if (naming && !busy) reset(); }, 60000);
+  }
+  function showNameStep(sid) {
+    naming = sid;
+    entry.hidden = true; padBox.hidden = true; result.hidden = true;
+    $('.k-name-sid', nameStep).textContent = sid;
+    nameIn.value = ''; setNameMsg('');
+    nameStep.hidden = false;
+    nameIn.focus();
+    bumpNameTimer();
+  }
+  function submitName() {
+    if (busy || !naming) return;
+    var vn = C.validateName(nameIn.value);
+    if (!vn.ok) { setNameMsg(vn.msg, 'err'); nameIn.focus(); return; }
+    busy = true; setNameMsg('등록하고 있어요…');
+    C.register(naming, '입구 키오스크', vn.name).then(function (r) {
+      if (!r.ok) { setNameMsg(r.msg, 'err'); return; }
+      return finish(r);
+    }).catch(function (e) { setNameMsg(C.friendlyError(e), 'err'); }).then(function () { busy = false; });
   }
   function shake() { disp.classList.remove('shake'); void disp.offsetWidth; disp.classList.add('shake'); }
 
   function press(k) {
-    if (busy) return;
+    if (busy || naming) return;
     if (showing) { reset(); if (k === 'go' || k === 'del' || k === 'esc') return; }
     if (k === 'esc') { buf = ''; setMsg(''); renderDisplay(); return; }
     if (k === 'del') { buf = buf.slice(0, -1); setMsg(''); renderDisplay(); return; }
@@ -576,14 +617,24 @@ function viewKiosk() {
     var v = C.validateId(buf);
     if (!v.ok) { setMsg(v.msg, 'err'); shake(); return; }
     busy = true; setMsg('확인하고 있어요…');
-    C.register(buf, '입구 키오스크').then(function (r) {
-      if (!r.ok) { setMsg(r.msg, 'err'); shake(); return; }
-      return Promise.all(GAMES.map(function (g) { return C.db.get('scores/' + g.id + '/' + r.sid); })).then(function (arr) {
-        showResult(r, arr);
+    C.lookupPlayer(buf).then(function (p) {
+      if (!p.ok) { setMsg(p.msg, 'err'); shake(); return; }
+      if (p.needName) { setMsg(''); showNameStep(p.sid); return; }
+      return C.register(p.sid, '입구 키오스크').then(function (r) {
+        if (!r.ok) { setMsg(r.msg, 'err'); shake(); return; }
+        return finish(r);
       });
     }).catch(function (e) { setMsg(C.friendlyError(e), 'err'); }).then(function () { busy = false; });
   }
+  function finish(r) {
+    return Promise.all(GAMES.map(function (g) { return C.db.get('scores/' + g.id + '/' + r.sid); })).then(function (arr) {
+      showResult(r, arr);
+    });
+  }
   function showResult(r, arr) {
+    clearTimeout(nameTimer); nameTimer = null; naming = null;
+    nameStep.hidden = true; padBox.hidden = false;
+    if (document.activeElement === nameIn) nameIn.blur();
     var total = 0, played = 0;
     var stamps = GAMES.map(function (g, i) {
       var rec = arr[i], cls = 'todo', inner = '아직';
@@ -612,9 +663,12 @@ function viewKiosk() {
 
   $('.k-pad').addEventListener('click', function (e) { var b = e.target.closest('[data-key]'); if (b) press(b.dataset.key); });
   result.addEventListener('click', function (e) { if (e.target.closest('[data-act=again]')) reset(); });
+  nameForm.addEventListener('submit', function (e) { e.preventDefault(); submitName(); });
+  nameIn.addEventListener('input', function () { setNameMsg(''); bumpNameTimer(); });
+  $('[data-act=name-back]').addEventListener('click', function () { if (!busy) reset(); });
   function onKey(e) { var k = keyFromEvent(e); if (!k) return; e.preventDefault(); press(k); }
   document.addEventListener('keydown', onKey);
-  later(function () { document.removeEventListener('keydown', onKey); clearInterval(timer); });
+  later(function () { document.removeEventListener('keydown', onKey); clearInterval(timer); clearTimeout(nameTimer); });
   later(C.onSettings(function () { if (!showing) renderDisplay(); $('.k-brand').textContent = C.settings.title; }));
   $('[data-act=exit]').addEventListener('click', function () {
     askPin('키오스크를 나가려면 비밀번호를 입력하세요', [C.settings.staffPin, C.settings.adminPin]).then(function (h) {
@@ -783,7 +837,7 @@ function renderBooth(g) {
 
 /* ===== 관리자 ======================================================== */
 var ADMIN_TABS = [['dash', '현황'], ['rank', '순위'], ['student', '학생 조회'], ['log', '기록'], ['settings', '설정'], ['data', '데이터']];
-var LOG_LABEL = { entry: '입장 등록', 'entry-delete': '입장 기록 삭제', start: '게임 시작', score: '점수 저장', edit: '점수 수정', 'delete': '점수 삭제', undo: '입력 되돌림', release: '시도 취소', reset: '전체 초기화', restore: '백업 복원', seed: '테스트 데이터' };
+var LOG_LABEL = { entry: '입장 등록', 'entry-delete': '입장 기록 삭제', start: '게임 시작', score: '점수 저장', edit: '점수 수정', 'delete': '점수 삭제', undo: '입력 되돌림', release: '시도 취소', rename: '이름 수정', reset: '전체 초기화', restore: '백업 복원', seed: '테스트 데이터' };
 var adminSwitch = null;
 
 function viewAdmin(tab) {
@@ -953,7 +1007,17 @@ function renderAdmin(firstTab) {
           C.adminRemoveScore(gid, sid).then(function () { toast('지웠어요. 다시 참여할 수 있어요.'); }).catch(function (er) { toast(C.friendlyError(er), 'err'); });
         });
       } else if (act === 'enter') {
-        C.adminSetEntry(sid, true).then(function () { toast(sid + ' 입장 처리했어요.'); }).catch(function (er) { toast(C.friendlyError(er), 'err'); });
+        var rosterName = C.nameOf(sid);
+        var askName = rosterName ? Promise.resolve(rosterName) : modal({ title: sid + ' 입장 처리', body: '순위표에 나올 이름을 입력하세요.', input: { placeholder: '이름', label: '이름' }, confirm: '입장 처리', validate: function (v) { var r = C.validateName(v); return r.ok ? '' : r.msg; } });
+        askName.then(function (nm) {
+          if (nm === null) return;
+          C.adminSetEntry(sid, true, null, nm).then(function () { toast(sid + ' 입장 처리했어요.'); }).catch(function (er) { toast(C.friendlyError(er), 'err'); });
+        });
+      } else if (act === 'rename') {
+        modal({ title: sid + ' 이름 고치기', body: '순위표와 전광판에 나오는 이름이 바뀌어요.', input: { placeholder: '이름', label: '이름' }, confirm: '저장', validate: function (v) { var r = C.validateName(v); return r.ok ? '' : r.msg; } }).then(function (nm) {
+          if (nm === null) return;
+          C.adminSetName(sid, nm).then(function (r) { toast(r.ok ? sid + ' 이름을 ' + r.name + '(으)로 바꿨어요.' : r.msg, r.ok ? '' : 'err'); }).catch(function (er) { toast(C.friendlyError(er), 'err'); });
+        });
       } else if (act === 'unenter') {
         modal({ title: '입장 기록을 지울까요?', body: '게임 점수는 그대로 남아요.', confirm: '지우기', danger: true }).then(function (ok) {
           if (ok) C.adminSetEntry(sid, false).then(function () { toast('입장 기록을 지웠어요.'); }).catch(function (er) { toast(C.friendlyError(er), 'err'); });
@@ -968,7 +1032,7 @@ function renderAdmin(firstTab) {
     var box = $('#stu-live'), sid = st.sid;
     if (!sid) { box.innerHTML = '<div class="panel note-empty">학번을 입력하면 입장 기록과 게임별 점수를 보여줘요.</div>'; return; }
     if (!/^[0-9]+$/.test(sid)) { box.innerHTML = '<div class="panel note-empty">학번은 숫자만 입력하세요.</div>'; return; }
-    var p = st.players[sid], name = C.nameOf(sid), total = 0, played = 0;
+    var p = st.players[sid], name = C.nameOf(sid, p), total = 0, played = 0;
     var v = C.validateId(sid);
     var rows = GAMES.map(function (g) {
       var x = (st.scores[g.id] || {})[sid];
@@ -985,7 +1049,7 @@ function renderAdmin(firstTab) {
       '<div class="panel">' +
         '<div class="stu-head"><div><h2>' + (name ? esc(name) + ' ' : '') + '<span class="num">' + esc(sid) + '</span></h2><p>' + (p ? '입장 ' + fmtDT(p.at) + (p.by ? ' (' + esc(p.by) + ')' : '') : '입장 등록 안 됨') + '</p></div>' +
         '<div class="stu-total">총점<strong class="num">' + fmtNum(total) + '</strong>' + played + ' / ' + GAMES.length + ' 게임</div></div>' +
-        '<div class="stu-actions">' + (p ? '<button type="button" class="btn ghost small" data-act="unenter">입장 기록 지우기</button>' : '<button type="button" class="btn primary small" data-act="enter">입장 처리</button>') + '</div>' +
+        '<div class="stu-actions">' + (p ? (C.nameOf(sid) ? '' : '<button type="button" class="btn ghost small" data-act="rename">이름 고치기</button>') + '<button type="button" class="btn ghost small" data-act="unenter">입장 기록 지우기</button>' : '<button type="button" class="btn primary small" data-act="enter">입장 처리</button>') + '</div>' +
         '<div class="tablewrap"><table class="t"><thead><tr><th>게임</th><th class="r">점수</th><th>상태</th><th>기록 시각</th><th>입력 기기</th><th>고치기</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         '<p class="hint">기록을 지우면 그 게임을 다시 할 수 있어요. 모든 변경은 기록 탭에 남아요.</p>' +
       '</div>';
@@ -1021,14 +1085,13 @@ function renderAdmin(firstTab) {
         '<div class="row"><label class="f">최소 자릿수<input class="in" name="idMin" type="number" min="1" max="12" value="' + s.idMin + '"></label><label class="f">최대 자릿수<input class="in" name="idMax" type="number" min="1" max="12" value="' + s.idMax + '"></label></div>' +
         '<label class="chk"><input type="checkbox" name="requireEntry"' + (s.requireEntry ? ' checked' : '') + '> 입구에서 입장 등록한 학번만 게임에 참여할 수 있어요</label>' +
         '<label class="chk"><input type="checkbox" name="useRoster"' + (s.useRoster ? ' checked' : '') + '> 명단에 있는 학번만 받아요 (오타 방지, 아래 명단 필요)</label>' +
-        '<label class="chk"><input type="checkbox" name="maskNames"' + (s.maskNames ? ' checked' : '') + '> 전광판에서 이름 가운데 글자를 가려요</label>' +
         '<h2>게임별 최대 점수</h2><p class="hint" style="margin:0">점수 입력 화면에서 이보다 큰 숫자는 저장되지 않아요(오타 방지). 비워두면 제한 없음.</p>' +
         '<div class="maxgrid">' + GAMES.map(function (g) { var m = s.maxScore[g.id]; return '<label><span><span class="dot" style="--c:' + g.color + '"></span>' + esc(g.name) + '</span><input class="in" type="number" min="0" name="max_' + g.id + '" value="' + (m > 0 ? m : '') + '" placeholder="제한 없음"></label>'; }).join('') + '</div>' +
         '<div><button class="btn primary" type="submit">설정 저장</button></div>' +
       '</form>' +
       '<form class="panel set adm-sec" id="roster-form">' +
         '<h2>학생 명단 <span class="hint">(현재 ' + rosterKeys.length + '명)</span></h2>' +
-        '<p class="hint" style="margin:0">한 줄에 한 명, "학번 이름" 형식이에요. 엑셀에서 학번과 이름 두 칸을 복사해 붙여넣어도 돼요. 명단이 있으면 화면에 이름이 같이 나와요.</p>' +
+        '<p class="hint" style="margin:0">한 줄에 한 명, "학번 이름" 형식이에요. 엑셀에서 학번과 이름 두 칸을 복사해 붙여넣어도 돼요. 명단이 없어도 입구 키오스크에서 처음 등록할 때 이름을 받아요. 명단에 이름이 있으면 그 이름을 쓰고 이름 입력은 건너뛰어요.</p>' +
         '<textarea class="in" name="roster" spellcheck="false" placeholder="10101 김하늘&#10;10102 이바다">' + esc(rosterKeys.map(function (k) { return k + ' ' + C.nameOf(k); }).join('\n')) + '</textarea>' +
         '<div style="display:flex;gap:8px"><button class="btn primary" type="submit">명단 저장</button><button class="btn ghost" type="button" data-act="roster-clear">명단 비우기</button></div>' +
       '</form>' +
@@ -1049,7 +1112,7 @@ function renderAdmin(firstTab) {
       if (f.useRoster.checked && !Object.keys(C.roster || {}).length) { toast('명단이 비어 있어요. 아래에 명단을 먼저 저장하세요.', 'err'); return; }
       var maxScore = {};
       GAMES.forEach(function (g) { var v = Number(f['max_' + g.id].value); if (v > 0) maxScore[g.id] = Math.round(v); });
-      C.saveSettings({ title: f.title.value.trim() || '축제 부스', idMin: idMin, idMax: idMax, requireEntry: f.requireEntry.checked, useRoster: f.useRoster.checked, maskNames: f.maskNames.checked, maxScore: maxScore })
+      C.saveSettings({ title: f.title.value.trim() || '축제 부스', idMin: idMin, idMax: idMax, requireEntry: f.requireEntry.checked, useRoster: f.useRoster.checked, maxScore: maxScore })
         .then(function () { toast('설정을 저장했어요.'); $('.adm-brand').textContent = (f.title.value.trim() || '축제 부스') + ' 관리자'; })
         .catch(function (er) { toast(C.friendlyError(er), 'err'); });
     });
@@ -1141,6 +1204,8 @@ function renderAdmin(firstTab) {
       });
     });
   }
+  var SEED_LAST = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오'];
+  var SEED_FIRST = ['하늘', '바다', '서준', '지우', '하윤', '도윤', '서연', '민준', '예린', '시우', '지호', '수아', '은우', '채원'];
   function seed(n) {
     var s = C.settings, len = s.idMin, upd = {}, now = C.now(), made = 0, tries = 0;
     var rosterIds = s.useRoster ? Object.keys(C.roster || {}) : [];
@@ -1152,7 +1217,7 @@ function renderAdmin(firstTab) {
       else { sid = '' + (1 + Math.floor(Math.random() * 9)); while (sid.length < len) sid += Math.floor(Math.random() * 10); }
       if (st.players[sid] || upd['players/' + sid]) continue;
       var at = now - Math.floor(Math.random() * 2 * 3600 * 1000);
-      upd['players/' + sid] = { at: at, by: '테스트' };
+      upd['players/' + sid] = { at: at, by: '테스트', name: SEED_LAST[Math.floor(Math.random() * SEED_LAST.length)] + SEED_FIRST[Math.floor(Math.random() * SEED_FIRST.length)] };
       GAMES.forEach(function (g) {
         if (Math.random() < 0.65) {
           var max = Number(s.maxScore[g.id]) > 0 ? Number(s.maxScore[g.id]) : 100;
@@ -1208,7 +1273,8 @@ function viewBoard() {
     '</div>';
   var render = throttle(function () {
     var rows = C.buildTable(st.players, st.scores).filter(function (r) { return r.played > 0; });
-    var masked = C.settings.maskNames;
+    var names = {};
+    rows.forEach(function (r) { names[r.sid] = r.name; });
     var plays = rows.reduce(function (a, r) { return a + r.played; }, 0);
     $('#bd-in').textContent = fmtNum(Object.keys(st.players).length);
     $('#bd-plays').textContent = fmtNum(plays);
@@ -1216,7 +1282,7 @@ function viewBoard() {
     var top = rows.slice(0, 10);
     $('#bd-rows').innerHTML = top.length ? top.map(function (r, i) {
       var bump = prev[r.sid] !== undefined && prev[r.sid] !== r.total;
-      var name = displayName(r.sid, masked);
+      var name = r.name;
       return '<li class="bd-row' + (i === 0 ? ' first' : '') + (i < 3 ? ' top' : '') + (bump ? ' bump' : '') + '"><span class="bd-rank num">' + r.rank + '</span>' +
         '<span class="bd-who">' + (name ? '<span class="bd-name">' + esc(name) + '</span><span class="bd-sid num">' + esc(r.sid) + '</span>' : '<span class="bd-name num">' + esc(r.sid) + '</span>') + '</span>' +
         '<span class="bd-dots" aria-label="' + r.played + '개 게임 완료">' + GAMES.map(function (g) { var x = r.scores[g.id]; return '<i class="bd-dot' + (x && x.status !== 'playing' ? ' on' : '') + '" style="--c:' + g.color + '"></i>'; }).join('') + '</span>' +
@@ -1231,7 +1297,7 @@ function viewBoard() {
         if (!x || x.status === 'playing') return;
         if (!best || x.score > best.score || (x.score === best.score && (x.at || 0) < (best.at || 0))) best = { sid: sid, score: x.score, at: x.at };
       });
-      var who = best ? (displayName(best.sid, masked) || best.sid) : '';
+      var who = best ? (names[best.sid] || C.nameOf(best.sid, st.players[best.sid]) || best.sid) : '';
       return '<li style="--c:' + g.color + '"><div class="gn">' + esc(g.name) + '</div><div class="bs"><strong class="num">' + (best ? fmtNum(best.score) : '-') + '</strong><span>' + esc(who) + '</span></div></li>';
     }).join('');
   });

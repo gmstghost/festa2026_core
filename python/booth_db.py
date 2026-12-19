@@ -133,10 +133,15 @@ class BoothDB:
             self._settings, self._settings_time = s, time.time()
         return self._settings
 
-    def name_of(self, sid):
+    def name_of(self, sid, player=None):
+        """명단(roster)의 이름, 없으면 입구에서 처음 등록할 때 받은 이름(players/{학번}/name)."""
         v = self.get(f"roster/{sid}")
         if isinstance(v, dict):
             v = v.get("name")
+        if not v:
+            p = player if player is not None else self.get(f"players/{sid}")
+            if isinstance(p, dict):
+                v = p.get("name")
         return str(v) if v else ""
 
     def validate(self, sid):

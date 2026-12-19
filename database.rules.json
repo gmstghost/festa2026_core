@@ -13,7 +13,10 @@
     "players": {
       ".write": true,
       "$sid": {
-        ".validate": "$sid.matches(/^[0-9]+$/) && $sid.length <= 12 && newData.hasChild('at')"
+        ".validate": "$sid.matches(/^[0-9]+$/) && $sid.length <= 12 && newData.hasChild('at')",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+        }
       }
     },
     "scores": {

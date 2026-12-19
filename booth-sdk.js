@@ -102,12 +102,6 @@
     if (/permission[_ ]denied/i.test(msg)) return 'DB 보안 규칙이 막았어요. README의 "보안 규칙"을 Firebase 콘솔에 붙여넣었는지 확인하세요.';
     return msg || '알 수 없는 오류';
   }
-  function maskName(name) {
-    name = String(name || '');
-    if (name.length <= 1) return name;
-    if (name.length === 2) return name[0] + '*';
-    return name[0] + '*'.repeat(name.length - 2) + name[name.length - 1];
-  }
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script');
@@ -297,7 +291,6 @@
     idMax: 5,
     requireEntry: true,
     useRoster: false,
-    maskNames: true,
     maxScore: {},
     adminPin: hashPin('0000'),
     staffPin: hashPin('0000')
@@ -313,7 +306,6 @@
     connected: false,
     error: null,
     hashPin: hashPin,
-    maskName: maskName,
     friendlyError: friendlyError,
     DEFAULT_PIN_HASH: hashPin('0000'),
     _ready: null,
@@ -399,10 +391,22 @@
       if (!this.connected) throw new BoothError('offline', '인터넷(DB) 연결이 끊겨 있어요. 연결된 뒤 다시 시도하세요.');
     },
 
-    nameOf: function (sid) {
+    /* 이름: 명단(roster)에 있으면 그 이름, 없으면 입장 등록 때 받은 이름(players/{학번}.name) */
+    nameOf: function (sid, player) {
       var v = this.roster && this.roster[sid];
       if (v && typeof v === 'object') v = v.name;
+      if (!v && player && typeof player === 'object') v = player.name;
       return v ? String(v) : '';
+    },
+    cleanName: function (raw) {
+      return String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    },
+    validateName: function (raw) {
+      var n = this.cleanName(raw);
+      if (!n) return { ok: false, msg: '이름을 입력하세요.' };
+      if (n.length > 20) return { ok: false, msg: '이름은 20자까지 입력할 수 있어요.' };
+      if (/^[0-9]+$/.test(n)) return { ok: false, msg: '이름에는 학번 말고 이름을 입력하세요.' };
+      return { ok: true, name: n };
     },
     validateId: function (raw) {
       var sid = String(raw == null ? '' : raw).trim();
@@ -422,22 +426,41 @@
       return this.db.push('log', stripNulls(entry)).catch(function (e) { console.warn('[booth] 기록 실패', e); });
     },
 
-    /* 입장 등록: 학번당 한 번만 */
-    register: function (raw, by) {
+    /* 입장 등록 여부 확인 (저장하지 않음). needName: 처음 등록이라 이름을 받아야 하는지 */
+    lookupPlayer: function (raw) {
       var self = this;
       var v = this.validateId(raw);
       if (!v.ok) return Promise.resolve(v);
+      return this.db.get('players/' + v.sid).then(function (p) {
+        var name = self.nameOf(v.sid, p);
+        return { ok: true, sid: v.sid, name: name, player: p || null, registered: !!p, needName: !p && !name };
+      });
+    },
+
+    /* 입장 등록: 학번당 한 번만. 처음 등록할 때 이름을 같이 저장 (명단에 이름이 있으면 생략 가능) */
+    register: function (raw, by, nameRaw) {
+      var self = this;
+      var v = this.validateId(raw);
+      if (!v.ok) return Promise.resolve(v);
+      var name = this.cleanName(nameRaw) || v.name;
+      if (nameRaw != null && this.cleanName(nameRaw)) {
+        var vn = this.validateName(nameRaw);
+        if (!vn.ok) return Promise.resolve({ ok: false, code: 'name', msg: vn.msg });
+        name = vn.name;
+      }
       try { this.requireOnline(); } catch (e) { return Promise.reject(e); }
       var at = this.now(), who = this._by(by || '입구 키오스크');
       return withTimeout(this.db.txn('players/' + v.sid, function (cur) {
         if (cur) return undefined;
-        return { at: at, by: who };
+        var rec = { at: at, by: who };
+        if (name) rec.name = name;
+        return rec;
       }), 12000).then(function (r) {
         if (r.committed) {
-          self.log('entry', { sid: v.sid, by: who });
-          return { ok: true, isNew: true, sid: v.sid, name: v.name, at: at };
+          self.log('entry', { sid: v.sid, by: who, note: name || undefined });
+          return { ok: true, isNew: true, sid: v.sid, name: name, at: at };
         }
-        return { ok: true, isNew: false, sid: v.sid, name: v.name, at: r.value && r.value.at };
+        return { ok: true, isNew: false, sid: v.sid, name: self.nameOf(v.sid, r.value), at: r.value && r.value.at };
       });
     },
 
@@ -448,10 +471,10 @@
       if (!g) return Promise.resolve({ ok: false, code: 'game', msg: 'config.js에 없는 게임 id예요: ' + gameId });
       var v = this.validateId(raw);
       if (!v.ok) return Promise.resolve(v);
-      var tasks = [this.db.get('scores/' + gameId + '/' + v.sid)];
-      if (this.settings.requireEntry) tasks.push(this.db.get('players/' + v.sid));
+      var tasks = [this.db.get('scores/' + gameId + '/' + v.sid), this.db.get('players/' + v.sid)];
       return Promise.all(tasks).then(function (res) {
         var existing = res[0], player = res[1];
+        v.name = self.nameOf(v.sid, player);
         if (existing) {
           var msg = existing.status === 'playing'
             ? '이미 ' + g.name + ' 게임을 시작한 학번이에요. (1인 1회)'
@@ -560,13 +583,31 @@
         return { ok: true };
       });
     },
-    adminSetEntry: function (sid, entered, by) {
+    adminSetEntry: function (sid, entered, by, name) {
       var self = this;
       var who = this._by(by || '관리자');
-      var p = entered ? this.db.set('players/' + sid, { at: this.now(), by: who }) : this.db.remove('players/' + sid);
+      var rec = { at: this.now(), by: who };
+      name = this.cleanName(name);
+      if (name) rec.name = name;
+      var p = entered ? this.db.set('players/' + sid, rec) : this.db.remove('players/' + sid);
       return p.then(function () {
-        self.log(entered ? 'entry' : 'entry-delete', { sid: sid, by: who });
+        self.log(entered ? 'entry' : 'entry-delete', { sid: sid, by: who, note: (entered && name) || undefined });
         return { ok: true };
+      });
+    },
+    adminSetName: function (sid, name, by) {
+      var self = this;
+      var vn = this.validateName(name);
+      if (!vn.ok) return Promise.reject(new BoothError('name', vn.msg));
+      var who = this._by(by || '관리자');
+      return withTimeout(this.db.txn('players/' + sid, function (cur) {
+        if (!cur) return undefined;
+        cur.name = vn.name;
+        return cur;
+      }), 12000).then(function (r) {
+        if (!r.committed) return { ok: false, msg: '입장 등록이 안 된 학번이에요. 먼저 입장 처리하세요.' };
+        self.log('rename', { sid: sid, by: who, note: vn.name });
+        return { ok: true, name: vn.name };
       });
     },
     saveSettings: function (patch) { return this.db.update('settings', patch); },
@@ -576,7 +617,7 @@
       var self = this, map = {};
       players = players || {}; scores = scores || {};
       function row(sid) {
-        if (!map[sid]) map[sid] = { sid: sid, name: self.nameOf(sid), enteredAt: null, scores: {}, total: 0, played: 0, playing: 0, lastAt: 0 };
+        if (!map[sid]) map[sid] = { sid: sid, name: self.nameOf(sid, players[sid]), enteredAt: null, scores: {}, total: 0, played: 0, playing: 0, lastAt: 0 };
         return map[sid];
       }
       Object.keys(players).forEach(function (sid) { row(sid).enteredAt = players[sid] && players[sid].at; });

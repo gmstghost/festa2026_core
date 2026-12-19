@@ -144,7 +144,7 @@ Unity, Godot, C++, Node 등 라이브러리가 없는 환경에서는 Firebase R
 |---|---|---|
 | `settings` | `{ idMin, idMax, requireEntry, useRoster, maxScore: { 게임id: 숫자 } }` | 읽기 (없는 값은 기본값: 5, 5, true, false) |
 | `roster/{학번}` | `"이름"` | 읽기 (명단을 쓸 때만) |
-| `players/{학번}` | `{ at, by }` | 읽기 (입장 확인) |
+| `players/{학번}` | `{ at, by, name }` | 읽기 (입장 확인, 이름) |
 | `scores/{게임}/{학번}` | `{ score, at, by, status?, startedAt? }` | 읽기 + 조건부 쓰기 |
 | `log` | `{ t, type, by, sid, game, score? }` | 추가(POST) |
 
