@@ -102,6 +102,7 @@ a{color:inherit}
 .device label{font-weight:700}
 .device input{height:42px;border-radius:10px;border:0;padding:0 12px;background:rgba(255,255,255,.14);color:#fff;min-width:220px}
 .device input::placeholder{color:rgba(255,255,255,.5)}
+.account{margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:15px;opacity:.9}
 @media (max-width:700px){.tiles{grid-template-columns:1fr}.tile{grid-template-columns:84px 1fr;min-height:110px}.tile-stub{padding-left:10px;font-size:20px}.tile-main{padding:16px 22px 16px 18px}}
 
 /* 키오스크 ------------------------------------------------------------ */
@@ -427,6 +428,13 @@ function adminOk() {
   try { return sessionStorage.getItem('booth_admin_ok') === C.settings.adminPin; } catch (e) { return false; }
 }
 function requireAdmin() {
+  if (!C.isAdmin) {
+    return modal({
+      title: '관리자 계정이 필요해요',
+      body: esc('지금 이 기기는 ' + (C.accountName() || '다른 계정') + '(으)로 로그인되어 있어요. 관리자 화면은 관리자 계정으로 로그인해야 쓸 수 있어요. 로그아웃하고 관리자 계정으로 다시 로그인할까요?'),
+      confirm: '로그아웃하고 다시 로그인'
+    }).then(function (ok) { if (ok) C.signOut(); return false; });
+  }
   if (adminOk()) return Promise.resolve(true);
   var hint = C.settings.adminPin === C.DEFAULT_PIN_HASH ? '처음 비밀번호는 0000이에요. 들어가서 설정 탭에서 꼭 바꾸세요.' : '';
   return askPin('관리자 비밀번호', [C.settings.adminPin], hint).then(function (h) {
@@ -510,8 +518,12 @@ function viewHome() {
       '</nav>' +
       (C.mode === 'demo' ? '<p class="notice">데모 모드예요. 이 브라우저 안에만 저장되고 다른 기기와 공유되지 않아요. 축제 때는 config.js에 Firebase 설정을 넣으세요.</p>' : '') +
       '<form class="device" id="devform"><label for="devname">이 기기 이름</label><input id="devname" maxlength="30" placeholder="예: 레이저총 부스 폰" value="' + esc(C.deviceName()) + '"><button class="btn yellow" type="submit">저장</button><span class="hint">점수 기록에 어느 기기에서 입력했는지 남아요.</span></form>' +
+      (C.user ? '<div class="account"><span>로그인: <b>' + esc(C.accountName()) + '</b>' + (C.isAdmin ? ' (관리자)' : '') + '</span><button class="btn ghost" type="button" data-act="signout">로그아웃</button></div>' : '') +
     '</div>';
   mountConn();
+  if (C.user) $('[data-act=signout]').addEventListener('click', function () {
+    modal({ title: '로그아웃할까요?', body: '이 기기에서 로그아웃하고 로그인 화면으로 돌아가요.', confirm: '로그아웃' }).then(function (ok) { if (ok) C.signOut(); });
+  });
   $('[data-mode=kiosk]').addEventListener('click', function () {
     var d = document.documentElement;
     if (d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen().catch(function () {});

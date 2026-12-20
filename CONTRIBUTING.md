@@ -17,6 +17,7 @@
 | 규칙 | 내용 |
 |---|---|
 | 게임 id | `config.js`의 `games`에 있는 id만 사용 (`laser`, `pose`, `oddeven`, `bullet`, `rps`) |
+| 로그인 | DB는 로그인한 계정만 읽고 쓸 수 있음. 게임 기기는 **부스 계정**을 씀 (계정 정보는 운영 담당에게 받기, 저장소에 올리지 않기) |
 | 학번 | 숫자만, 기본 5자리 (예: `10305`). 자릿수는 DB `settings/idMin`, `settings/idMax`를 따름 |
 | 입장 확인 | `settings/requireEntry`가 `true`(기본)면 `players/{학번}`이 있는 학생만 참여 가능 |
 | 1인 1회 | 학번당 게임마다 한 번. `scores/{게임}/{학번}`이 이미 있으면 참여 불가 |
@@ -50,6 +51,7 @@
 ## 1. HTML/JS 게임 (`booth-sdk.js`)
 
 `config.js`, `booth-sdk.js`, `vendor/` 폴더를 게임 HTML과 같은 폴더에 둡니다.
+`BoothSDK.init()`을 처음 부르면 로그인 화면이 뜹니다. 게임 기기에서 부스 계정으로 한 번 로그인하면 그 브라우저에 기억돼요.
 
 ```html
 <script src="config.js"></script>
@@ -75,7 +77,7 @@
 
 | 함수 | 반환 | 설명 |
 |---|---|---|
-| `BoothSDK.init({ game, by })` | Promise | DB 연결. 없는 게임 id면 오류 |
+| `BoothSDK.init({ game, by })` | Promise | 로그인(처음 한 번) + DB 연결. 없는 게임 id면 오류 |
 | `BoothSDK.askStudentId({ title, claim })` | `{ sid, name }` 또는 `null` | 터치 키패드 화면. `claim: false`면 확인만 하고 시도 차감 안 함 |
 | `BoothSDK.submitScore(score)` | `{ ok, score }` / `{ ok:false, code, msg }` | 점수 저장 + 화면 알림 (`{ toast:false }`로 끌 수 있음) |
 | `BoothSDK.releaseAttempt()` | `{ ok }` | 진행 중 시도 취소 |
@@ -96,6 +98,8 @@ from booth_db import BoothDB, BoothDBError
 
 DB_URL = "..."   # config.js 의 databaseURL
 db = BoothDB(DB_URL, game="laser", device="레이저총 노트북")
+# 로그인: 환경변수 BOOTH_API_KEY, BOOTH_EMAIL, BOOTH_PASSWORD 를 읽어요.
+#        또는 BoothDB(..., api_key="...", email="...", password="...")
 
 r = db.check("10305")                 # ① 확인
 if not r["ok"]:
@@ -119,6 +123,9 @@ else:
 ### 연결 테스트
 
 ```
+set BOOTH_API_KEY=config.js의apiKey
+set BOOTH_EMAIL=부스계정이메일
+set BOOTH_PASSWORD=부스계정비밀번호
 python booth_db.py <databaseURL> 10305 laser
 ```
 
@@ -126,17 +133,40 @@ python booth_db.py <databaseURL> 10305 laser
 
 ## 3. 직접 연동 (REST API)
 
-Unity, Godot, C++, Node 등 라이브러리가 없는 환경에서는 Firebase REST API로 HTTP 요청을 직접 보냅니다. 로그인이나 API 키는 필요 없습니다(보안 규칙이 공개 읽기/쓰기).
+Unity, Godot, C++, Node 등 라이브러리가 없는 환경에서는 Firebase REST API로 HTTP 요청을 직접 보냅니다.
 `booth_db.py`가 바로 이 방식이니, 막히면 그 코드를 참고하세요.
+
+### 로그인 (ID 토큰 받기)
+
+DB는 로그인한 계정만 받아 주므로, 먼저 부스 계정으로 로그인해서 **ID 토큰**을 받고 모든 DB 요청 주소 끝에 `?auth={ID 토큰}`을 붙입니다.
+
+```
+POST https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={apiKey}
+본문(JSON): {"email":"booth@...","password":"...","returnSecureToken":true}
+
+→ 응답: { "idToken": "...", "refreshToken": "...", "expiresIn": "3600" }
+```
+
+- `apiKey`는 `config.js`에 있습니다.
+- ID 토큰은 **1시간** 뒤 만료됩니다. 만료 전에(또는 DB가 `401`을 주면) 새로 받으세요.
+  ```
+  POST https://securetoken.googleapis.com/v1/token?key={apiKey}
+  본문(form): grant_type=refresh_token&refresh_token={refreshToken}
+  → 응답: { "id_token": "...", "refresh_token": "...", "expires_in": "3600" }
+  ```
+  그냥 이메일/비밀번호로 다시 로그인해도 됩니다.
+- 이메일·비밀번호를 코드에 직접 쓰지 말고 설정 파일이나 환경변수에서 읽으세요. 그 파일은 저장소에 올리지 마세요(`.gitignore`).
+- API 키를 웹사이트 주소로 제한해 두었다면 로그인 요청에 `Referer: {허용한 주소}` 헤더를 붙여야 합니다.
 
 ### 주소 규칙
 
 ```
-{databaseURL}/{경로}.json
-예) https://card2026-festa-default-rtdb.asia-southeast1.firebasedatabase.app/scores/laser/10305.json
+{databaseURL}/{경로}.json?auth={ID 토큰}
+예) https://card2026-festa-default-rtdb.asia-southeast1.firebasedatabase.app/scores/laser/10305.json?auth=eyJhbGci...
 ```
 
-`databaseURL`은 `config.js`에 있습니다. 끝에 `.json`을 꼭 붙이세요.
+`databaseURL`은 `config.js`에 있습니다. 끝에 `.json`과 `?auth=`를 꼭 붙이세요. 아래 예시에서는 `?auth=`를 생략해서 적었습니다.
+토큰 없이 보내거나 계정 권한 밖의 일을 하면 `401 Permission denied`가 옵니다.
 
 ### 데이터 구조
 
@@ -150,7 +180,9 @@ Unity, Godot, C++, Node 등 라이브러리가 없는 환경에서는 Firebase R
 
 - `at`, `t`: 밀리초 단위 Unix 시간 (예: `1766112000000`)
 - `by`: 기기 이름 문자열 (예: `"레이저총 노트북"`)
-- 보안 규칙상 `scores/{게임}/{학번}`은 `score`(0 이상 숫자)와 `at`이 반드시 있어야 저장됩니다.
+- 보안 규칙상 `scores/{게임}/{학번}`은 `score`(0 이상 숫자)와 `at`이 반드시 있어야 저장되고, 위 표에 없는 필드는 거부됩니다.
+- 부스 계정은 **비어 있는 자리**나 **`status: "playing"`인 자리**에만 점수를 쓸 수 있습니다. 끝난 점수를 바꾸는 건 관리자 계정만 됩니다.
+- `log`는 추가(POST)만 됩니다. 읽기는 관리자 계정만 할 수 있어요.
 
 ### ① 확인 (저장 안 함)
 
@@ -207,11 +239,17 @@ POST log.json
 
 ```bash
 URL="https://...firebasedatabase.app"   # config.js 의 databaseURL
+KEY="AIza..."                            # config.js 의 apiKey
 
-curl -s -D - -H "X-Firebase-ETag: true" "$URL/scores/laser/10305.json"      # ETag 확인
+# 로그인 → ID 토큰
+TOKEN=$(curl -s -X POST -H "Content-Type: application/json" \
+  -d "{\"email\":\"$BOOTH_EMAIL\",\"password\":\"$BOOTH_PASSWORD\",\"returnSecureToken\":true}" \
+  "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$KEY" | sed -nE 's/.*"idToken": *"([^"]+)".*/\1/p')
+
+curl -s -D - -H "X-Firebase-ETag: true" "$URL/scores/laser/10305.json?auth=$TOKEN"      # ETag 확인
 curl -s -X PUT -H "if-match: <ETag>" \
   -d '{"score":0,"status":"playing","at":1766112000000,"by":"테스트"}' \
-  "$URL/scores/laser/10305.json"
+  "$URL/scores/laser/10305.json?auth=$TOKEN"
 ```
 
 테스트로 만든 기록은 관리자 → 학생 조회에서 지우세요.
@@ -226,17 +264,41 @@ using UnityEngine.Networking;
 public class BoothDB : MonoBehaviour
 {
     const string DB = "https://...firebasedatabase.app";  // config.js 의 databaseURL
+    const string API_KEY = "AIza...";                      // config.js 의 apiKey
     const string GAME = "laser";
     const string DEVICE = "레이저총 노트북";
+    public string Email, Password;   // 부스 계정: 인스펙터나 설정 파일에서 넣기 (코드/저장소에 쓰지 않기)
 
     public long ClaimAt;   // 시작할 때 저장한 at
+    string idToken; float tokenUntil;
+
+    [System.Serializable] class LoginBody { public string email, password; public bool returnSecureToken = true; }
+    [System.Serializable] class LoginRes { public string idToken; public string expiresIn; }
 
     static long Now() => System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    static string Path(string sid) => $"{DB}/scores/{GAME}/{sid}.json";
+    string Path(string sid) => $"{DB}/scores/{GAME}/{sid}.json?auth={idToken}";
+
+    // 로그인: 토큰이 없거나 만료 5분 전이면 새로 받기
+    IEnumerator EnsureToken()
+    {
+        if (idToken != null && Time.realtimeSinceStartup < tokenUntil) yield break;
+        string body = JsonUtility.ToJson(new LoginBody { email = Email, password = Password });
+        var req = new UnityWebRequest($"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", "POST");
+        req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body));
+        req.downloadHandler = new DownloadHandlerBuffer();
+        req.SetRequestHeader("Content-Type", "application/json");
+        yield return req.SendWebRequest();
+        if (req.result != UnityWebRequest.Result.Success) { idToken = null; yield break; }
+        var res = JsonUtility.FromJson<LoginRes>(req.downloadHandler.text);
+        idToken = res.idToken;
+        tokenUntil = Time.realtimeSinceStartup + int.Parse(res.expiresIn) - 300;
+    }
 
     // ② 시작: done(true) 면 게임 시작
     public IEnumerator Claim(string sid, System.Action<bool, string> done)
     {
+        yield return EnsureToken();
+        if (idToken == null) { done(false, "로그인 실패 (계정 확인)"); yield break; }
         for (int i = 0; i < 5; i++)
         {
             var get = UnityWebRequest.Get(Path(sid));
@@ -266,6 +328,8 @@ public class BoothDB : MonoBehaviour
 
 ### 직접 연동 시 꼭 지킬 것
 
+- [ ] 모든 DB 요청에 `?auth={ID 토큰}`. 토큰은 1시간마다 새로 받기
+- [ ] 계정 이메일·비밀번호를 코드나 저장소에 넣지 않기
 - [ ] 점수 쓰기는 **반드시 `if-match`(ETag)** 로. 그냥 PUT 하면 1인 1회 규칙이 깨질 수 있어요.
 - [ ] 시작할 때 `playing` 기록을 먼저 만들고, 끝날 때 **같은 `at`인지 확인**한 뒤 덮어쓰기
 - [ ] 점수는 정수, 0 이상
@@ -286,6 +350,7 @@ public class BoothDB : MonoBehaviour
 
 실제 DB에 기록이 남으니, 테스트 후 관리자 → 학생 조회(또는 데이터 → 전체 초기화)에서 지우세요.
 
+- [ ] 게임 기기가 부스 계정으로 로그인되는지 (로그인 정보 없이 실행하면 "로그인을 요구해요"로 막히는지)
 - [ ] 키오스크(`index.html#/kiosk`)에서 테스트 학번 입장 등록
 - [ ] 게임에서 그 학번으로 시작 → 관리자 → 학생 조회에서 '진행 중'으로 보이는지
 - [ ] 게임 끝 → 점수가 보이고 전광판(`#/board`) 총점에 반영되는지

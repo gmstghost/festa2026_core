@@ -8,13 +8,18 @@ booth_db.py — 축제 부스 DB 연동 (파이썬 게임용)
 가장 간단한 사용법:
 
     from booth_db import BoothDB
-    db = BoothDB("https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app", game="pose")
+    db = BoothDB("https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app", game="pose",
+                 api_key="AIza...",                 # config.js 의 apiKey
+                 email="booth@...", password="...") # 부스 계정 (코드에 쓰기 싫으면 환경변수, 아래 참고)
 
     r = db.check("10305")          # 참여 가능한지 확인 (저장 안 함)
     if r["ok"]:
         s = db.start("10305")      # 시도 1회 차감 (게임 시작)
         ...게임...
         db.submit("10305", 87, claim_at=s["at"])   # 점수 저장
+
+로그인 정보는 인자 대신 환경변수로 줘도 됩니다 (저장소에 비밀번호를 올리지 않도록):
+    BOOTH_API_KEY, BOOTH_EMAIL, BOOTH_PASSWORD   (선택: BOOTH_REFERER)
 
 OpenCV(cv2) 게임이라면 StudentIdInput 을 쓰면 키 입력/화면 문구까지 처리됩니다. README.md 참고.
 """
@@ -24,6 +29,7 @@ import os
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 DEFAULT_SETTINGS = {
@@ -39,11 +45,16 @@ class BoothDBError(Exception):
 
 
 class BoothDB:
-    def __init__(self, database_url, game, device=None, timeout=8, pending_file=None):
+    def __init__(self, database_url, game, device=None, timeout=8, pending_file=None,
+                 api_key=None, email=None, password=None, referer=None):
         """
         database_url : config.js 의 databaseURL 과 같은 주소
         game         : config.js 의 games 에 있는 id (예: "pose")
         device       : 기록에 남을 기기 이름 (예: "자세 따라하기 노트북")
+        api_key      : config.js 의 apiKey            (없으면 환경변수 BOOTH_API_KEY)
+        email        : 부스 계정 이메일                (없으면 환경변수 BOOTH_EMAIL)
+        password     : 부스 계정 비밀번호              (없으면 환경변수 BOOTH_PASSWORD)
+        referer      : API 키를 웹사이트 주소로 제한했을 때, 허용한 주소 (없으면 BOOTH_REFERER)
         """
         if not database_url or not database_url.startswith("http"):
             raise BoothDBError("database_url 이 비어 있거나 잘못됐어요. config.js 의 databaseURL 을 넣으세요.")
@@ -55,15 +66,72 @@ class BoothDB:
         self._settings = None
         self._settings_time = 0
         self._lock = threading.Lock()
+        self.api_key = api_key or os.environ.get("BOOTH_API_KEY")
+        self.email = email or os.environ.get("BOOTH_EMAIL")
+        self.password = password or os.environ.get("BOOTH_PASSWORD")
+        self.referer = referer or os.environ.get("BOOTH_REFERER")
+        if self.email and not (self.api_key and self.password):
+            raise BoothDBError("로그인하려면 api_key(config.js 의 apiKey)와 password 가 모두 필요해요.")
+        self._id_token = None
+        self._refresh_token = None
+        self._token_exp = 0
+        self._auth_lock = threading.Lock()
+
+    # ------------------------------------------------------------- 로그인
+    def _auth_post(self, url, form):
+        data = urllib.parse.urlencode(form).encode("utf-8")
+        req = urllib.request.Request(url, data=data, method="POST")
+        req.add_header("Content-Type", "application/x-www-form-urlencoded")
+        if self.referer:
+            req.add_header("Referer", self.referer)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            text = e.read().decode("utf-8", errors="ignore")
+            if "INVALID_LOGIN_CREDENTIALS" in text or "INVALID_PASSWORD" in text or "EMAIL_NOT_FOUND" in text:
+                raise BoothDBError("로그인 실패: 이메일 또는 비밀번호가 맞지 않아요.")
+            if "REFERER" in text.upper():
+                raise BoothDBError("로그인 실패: API 키가 웹사이트 주소로 제한돼 있어요. referer(BOOTH_REFERER)에 허용한 주소를 넣으세요.")
+            raise BoothDBError(f"로그인 실패 ({e.code}): {text[:200]}")
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise BoothDBError(f"로그인 실패: 인터넷 연결을 확인하세요. ({e})")
+
+    def _token(self, force=False):
+        """ID 토큰 (1시간 유효). 만료 5분 전에 자동으로 새로 받습니다. 로그인 정보가 없으면 None."""
+        if not self.email:
+            return None
+        with self._auth_lock:
+            if not force and self._id_token and time.time() < self._token_exp - 300:
+                return self._id_token
+            key = urllib.parse.quote(self.api_key)
+            r = None
+            if self._refresh_token:
+                try:
+                    r = self._auth_post(f"https://securetoken.googleapis.com/v1/token?key={key}",
+                                        {"grant_type": "refresh_token", "refresh_token": self._refresh_token})
+                    r = {"idToken": r["id_token"], "refreshToken": r["refresh_token"], "expiresIn": r["expires_in"]}
+                except (BoothDBError, KeyError):
+                    r = None
+            if r is None:
+                r = self._auth_post(f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={key}",
+                                    {"email": self.email, "password": self.password, "returnSecureToken": "true"})
+            self._id_token = r["idToken"]
+            self._refresh_token = r["refreshToken"]
+            self._token_exp = time.time() + int(r.get("expiresIn") or 3600)
+            return self._id_token
 
     # ------------------------------------------------------------------ HTTP
-    def _url(self, path):
+    def _url(self, path, token=None):
         path = path.strip("/")
-        return f"{self.base}/{path}.json" if path else f"{self.base}/.json"
+        url = f"{self.base}/{path}.json" if path else f"{self.base}/.json"
+        if token:
+            url += "?auth=" + urllib.parse.quote(token, safe="")
+        return url
 
-    def _req(self, method, path, body=None, headers=None):
+    def _req(self, method, path, body=None, headers=None, _retried=False):
         data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
-        req = urllib.request.Request(self._url(path), data=data, method=method)
+        req = urllib.request.Request(self._url(path, self._token()), data=data, method=method)
         if data is not None:
             req.add_header("Content-Type", "application/json; charset=utf-8")
         for k, v in (headers or {}).items():
@@ -75,8 +143,13 @@ class BoothDB:
         except urllib.error.HTTPError as e:
             text = e.read().decode("utf-8", errors="ignore")
             etag = e.headers.get("ETag") if e.headers else None
+            if e.code == 401 and self.email and not _retried:
+                self._token(force=True)          # 토큰 만료 → 새로 받아 한 번 더
+                return self._req(method, path, body, headers, _retried=True)
             if e.code in (401, 403):
-                raise BoothDBError("DB 보안 규칙이 막았어요. README 의 보안 규칙을 Firebase 콘솔에 붙여넣었는지 확인하세요.")
+                if not self.email:
+                    raise BoothDBError("DB가 로그인을 요구해요. 부스 계정(email, password)과 api_key 를 넣으세요. (환경변수 BOOTH_EMAIL, BOOTH_PASSWORD, BOOTH_API_KEY)")
+                raise BoothDBError("권한이 없어요. 이 계정으로는 할 수 없는 작업이거나 보안 규칙을 확인해야 해요.")
             try:
                 return e.code, etag, json.loads(text)
             except ValueError:
@@ -390,6 +463,7 @@ if __name__ == "__main__":
 
     if len(sys.argv) < 3:
         print("사용법: python booth_db.py <databaseURL> <학번> [게임id]")
+        print("  로그인 정보는 환경변수로: BOOTH_API_KEY, BOOTH_EMAIL, BOOTH_PASSWORD")
         sys.exit(1)
     db = BoothDB(sys.argv[1], game=sys.argv[3] if len(sys.argv) > 3 else "pose", device="연결 테스트")
     print("설정:", db.settings())
