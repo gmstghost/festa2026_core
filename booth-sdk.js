@@ -101,12 +101,24 @@
     var code = String((e && e.code) || '');
     var msg = String((e && (e.message || e.code)) || e || '');
     if (/permission[_ ]denied/i.test(msg)) return '권한이 없어요. 이 기기에 로그인한 계정으로는 할 수 없는 작업이에요. (관리자 기능은 관리자 계정으로 로그인해야 해요)';
-    if (/auth\/(invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login-credentials)/.test(code + msg)) return '이메일 또는 비밀번호가 맞지 않아요.';
+    if (/auth\/(invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login-credentials)/.test(code + msg)) return '아이디 또는 비밀번호가 맞지 않아요.';
     if (/auth\/too-many-requests/.test(code + msg)) return '로그인 시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.';
     if (/auth\/network-request-failed/.test(code + msg)) return '인터넷 연결을 확인하세요.';
     if (/auth\/operation-not-allowed/.test(code + msg)) return 'Firebase 콘솔에서 Authentication → 이메일/비밀번호 로그인을 켜 주세요.';
     if (/auth\/(requests-from-referer|unauthorized-domain)/.test(code + msg)) return '이 주소에서는 로그인할 수 없어요. Firebase 콘솔 Authentication → 설정 → 승인된 도메인, API 키 제한을 확인하세요.';
     return msg || '알 수 없는 오류';
+  }
+  /* 로그인 아이디 ↔ Firebase 이메일: "booth" → "booth@{config.js 의 loginDomain}" */
+  var LOGIN_DOMAIN = String(CFG.loginDomain || '').replace(/^@/, '');
+  function idToEmail(id) {
+    id = String(id || '').trim().toLowerCase();
+    if (!id || id.indexOf('@') >= 0 || !LOGIN_DOMAIN) return id;
+    return id + '@' + LOGIN_DOMAIN;
+  }
+  function emailToId(email) {
+    email = String(email || '');
+    var suffix = '@' + LOGIN_DOMAIN.toLowerCase();
+    return LOGIN_DOMAIN && email.toLowerCase().slice(-suffix.length) === suffix ? email.slice(0, -suffix.length) : email;
   }
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
@@ -413,7 +425,7 @@
       return function () { var i = self._connSubs.indexOf(cb); if (i >= 0) self._connSubs.splice(i, 1); };
     },
     now: function () { return this.db ? this.db.now() : Date.now(); },
-    accountName: function () { return this.user ? (this.user.email || this.user.uid) : ''; },
+    accountName: function () { return this.user ? (emailToId(this.user.email) || this.user.uid) : ''; },
     /* 로그아웃 후 새로고침 → 로그인 화면이 다시 뜸 (다른 계정으로 바꿀 때) */
     signOut: function () {
       var p = this.db && this.db.signOut ? this.db.signOut() : Promise.resolve();
@@ -752,11 +764,12 @@
       var title = el('h2', 'bsdk-title', '이 기기 로그인');
       title.id = 'bsdk-login-title';
       var info = el('p', 'bsdk-msg', '부스·게임 기기는 부스 계정, 본부 관리자 기기는 관리자 계정으로 로그인하세요. 한 번 로그인하면 이 기기에 기억돼요.');
-      var lEmail = el('label', 'bsdk-field', '이메일');
-      var email = el('input', 'bsdk-input');
-      email.type = 'email'; email.name = 'email'; email.autocomplete = 'username'; email.required = true;
-      try { email.value = localStorage.getItem('booth_login_email') || (CFG.loginEmail || ''); } catch (e) { email.value = CFG.loginEmail || ''; }
-      lEmail.appendChild(email);
+      var lId = el('label', 'bsdk-field', '아이디');
+      var idIn = el('input', 'bsdk-input');
+      idIn.type = 'text'; idIn.name = 'username'; idIn.autocomplete = 'username'; idIn.required = true;
+      idIn.setAttribute('autocapitalize', 'none'); idIn.setAttribute('autocorrect', 'off'); idIn.spellcheck = false;
+      try { idIn.value = localStorage.getItem('booth_login_id') || ''; } catch (e) {}
+      lId.appendChild(idIn);
       var lPw = el('label', 'bsdk-field', '비밀번호');
       var pw = el('input', 'bsdk-input');
       pw.type = 'password'; pw.name = 'password'; pw.autocomplete = 'current-password'; pw.required = true;
@@ -765,18 +778,19 @@
       msg.setAttribute('aria-live', 'polite');
       var btn = el('button', 'bsdk-submit', '로그인');
       btn.type = 'submit';
-      form.appendChild(title); form.appendChild(info); form.appendChild(lEmail); form.appendChild(lPw); form.appendChild(msg); form.appendChild(btn);
+      form.appendChild(title); form.appendChild(info); form.appendChild(lId); form.appendChild(lPw); form.appendChild(msg); form.appendChild(btn);
       ov.appendChild(form);
-      function mount() { document.body.appendChild(ov); (email.value ? pw : email).focus(); }
+      function mount() { document.body.appendChild(ov); (idIn.value ? pw : idIn).focus(); }
       if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        var em = email.value.trim(), p = pw.value;
-        if (!em || !p) { msg.textContent = '이메일과 비밀번호를 입력하세요.'; return; }
+        var id = idIn.value.trim(), p = pw.value, em = idToEmail(id);
+        if (!id || !p) { msg.textContent = '아이디와 비밀번호를 입력하세요.'; return; }
+        if (em.indexOf('@') < 0) { msg.textContent = 'config.js 에 loginDomain 이 없어요. 관리자에게 알려 주세요.'; return; }
         btn.disabled = true; msg.textContent = ''; btn.textContent = '로그인 중…';
         auth.signInWithEmailAndPassword(em, p).then(function (cred) {
-          try { localStorage.setItem('booth_login_email', em); } catch (er) {}
+          try { localStorage.setItem('booth_login_id', id); } catch (er) {}
           ov.remove();
           resolve(cred.user);
         }, function (er) {

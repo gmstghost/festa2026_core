@@ -98,8 +98,8 @@ from booth_db import BoothDB, BoothDBError
 
 DB_URL = "..."   # config.js 의 databaseURL
 db = BoothDB(DB_URL, game="laser", device="레이저총 노트북")
-# 로그인: 환경변수 BOOTH_API_KEY, BOOTH_EMAIL, BOOTH_PASSWORD 를 읽어요.
-#        또는 BoothDB(..., api_key="...", email="...", password="...")
+# 로그인: 환경변수 BOOTH_API_KEY, BOOTH_USER, BOOTH_PASSWORD 를 읽어요.
+#        또는 BoothDB(..., api_key="...", user="booth", password="...")
 
 r = db.check("10305")                 # ① 확인
 if not r["ok"]:
@@ -124,7 +124,7 @@ else:
 
 ```
 set BOOTH_API_KEY=config.js의apiKey
-set BOOTH_EMAIL=부스계정이메일
+set BOOTH_USER=booth
 set BOOTH_PASSWORD=부스계정비밀번호
 python booth_db.py <databaseURL> 10305 laser
 ```
@@ -140,9 +140,11 @@ Unity, Godot, C++, Node 등 라이브러리가 없는 환경에서는 Firebase R
 
 DB는 로그인한 계정만 받아 주므로, 먼저 부스 계정으로 로그인해서 **ID 토큰**을 받고 모든 DB 요청 주소 끝에 `?auth={ID 토큰}`을 붙입니다.
 
+로그인 아이디(예: `booth`)는 Firebase에서는 **`아이디@{loginDomain}`** 이메일입니다. `loginDomain`은 `config.js`에 있고 지금 값은 `card2026-festa.app`이라서, `booth` → `booth@card2026-festa.app`으로 보내면 됩니다.
+
 ```
 POST https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={apiKey}
-본문(JSON): {"email":"booth@...","password":"...","returnSecureToken":true}
+본문(JSON): {"email":"booth@card2026-festa.app","password":"...","returnSecureToken":true}
 
 → 응답: { "idToken": "...", "refreshToken": "...", "expiresIn": "3600" }
 ```
@@ -154,8 +156,8 @@ POST https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={
   본문(form): grant_type=refresh_token&refresh_token={refreshToken}
   → 응답: { "id_token": "...", "refresh_token": "...", "expires_in": "3600" }
   ```
-  그냥 이메일/비밀번호로 다시 로그인해도 됩니다.
-- 이메일·비밀번호를 코드에 직접 쓰지 말고 설정 파일이나 환경변수에서 읽으세요. 그 파일은 저장소에 올리지 마세요(`.gitignore`).
+  그냥 아이디/비밀번호로 다시 로그인해도 됩니다.
+- 아이디·비밀번호를 코드에 직접 쓰지 말고 설정 파일이나 환경변수에서 읽으세요. 그 파일은 저장소에 올리지 마세요(`.gitignore`).
 - API 키를 웹사이트 주소로 제한해 두었다면 로그인 요청에 `Referer: {허용한 주소}` 헤더를 붙여야 합니다.
 
 ### 주소 규칙
@@ -240,10 +242,11 @@ POST log.json
 ```bash
 URL="https://...firebasedatabase.app"   # config.js 의 databaseURL
 KEY="AIza..."                            # config.js 의 apiKey
+DOMAIN="card2026-festa.app"              # config.js 의 loginDomain
 
 # 로그인 → ID 토큰
 TOKEN=$(curl -s -X POST -H "Content-Type: application/json" \
-  -d "{\"email\":\"$BOOTH_EMAIL\",\"password\":\"$BOOTH_PASSWORD\",\"returnSecureToken\":true}" \
+  -d "{\"email\":\"$BOOTH_USER@$DOMAIN\",\"password\":\"$BOOTH_PASSWORD\",\"returnSecureToken\":true}" \
   "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$KEY" | sed -nE 's/.*"idToken": *"([^"]+)".*/\1/p')
 
 curl -s -D - -H "X-Firebase-ETag: true" "$URL/scores/laser/10305.json?auth=$TOKEN"      # ETag 확인
@@ -265,9 +268,10 @@ public class BoothDB : MonoBehaviour
 {
     const string DB = "https://...firebasedatabase.app";  // config.js 의 databaseURL
     const string API_KEY = "AIza...";                      // config.js 의 apiKey
+    const string LOGIN_DOMAIN = "card2026-festa.app";      // config.js 의 loginDomain
     const string GAME = "laser";
     const string DEVICE = "레이저총 노트북";
-    public string Email, Password;   // 부스 계정: 인스펙터나 설정 파일에서 넣기 (코드/저장소에 쓰지 않기)
+    public string UserId = "booth", Password;   // 부스 계정: 인스펙터나 설정 파일에서 넣기 (코드/저장소에 쓰지 않기)
 
     public long ClaimAt;   // 시작할 때 저장한 at
     string idToken; float tokenUntil;
@@ -282,7 +286,7 @@ public class BoothDB : MonoBehaviour
     IEnumerator EnsureToken()
     {
         if (idToken != null && Time.realtimeSinceStartup < tokenUntil) yield break;
-        string body = JsonUtility.ToJson(new LoginBody { email = Email, password = Password });
+        string body = JsonUtility.ToJson(new LoginBody { email = $"{UserId}@{LOGIN_DOMAIN}", password = Password });
         var req = new UnityWebRequest($"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}", "POST");
         req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body));
         req.downloadHandler = new DownloadHandlerBuffer();
@@ -329,7 +333,7 @@ public class BoothDB : MonoBehaviour
 ### 직접 연동 시 꼭 지킬 것
 
 - [ ] 모든 DB 요청에 `?auth={ID 토큰}`. 토큰은 1시간마다 새로 받기
-- [ ] 계정 이메일·비밀번호를 코드나 저장소에 넣지 않기
+- [ ] 계정 아이디·비밀번호를 코드나 저장소에 넣지 않기
 - [ ] 점수 쓰기는 **반드시 `if-match`(ETag)** 로. 그냥 PUT 하면 1인 1회 규칙이 깨질 수 있어요.
 - [ ] 시작할 때 `playing` 기록을 먼저 만들고, 끝날 때 **같은 `at`인지 확인**한 뒤 덮어쓰기
 - [ ] 점수는 정수, 0 이상

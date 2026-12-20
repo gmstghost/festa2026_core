@@ -10,7 +10,7 @@ booth_db.py — 축제 부스 DB 연동 (파이썬 게임용)
     from booth_db import BoothDB
     db = BoothDB("https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app", game="pose",
                  api_key="AIza...",                 # config.js 의 apiKey
-                 email="booth@...", password="...") # 부스 계정 (코드에 쓰기 싫으면 환경변수, 아래 참고)
+                 user="booth", password="...")      # 부스 계정 아이디/비밀번호 (코드에 쓰기 싫으면 환경변수, 아래 참고)
 
     r = db.check("10305")          # 참여 가능한지 확인 (저장 안 함)
     if r["ok"]:
@@ -19,7 +19,7 @@ booth_db.py — 축제 부스 DB 연동 (파이썬 게임용)
         db.submit("10305", 87, claim_at=s["at"])   # 점수 저장
 
 로그인 정보는 인자 대신 환경변수로 줘도 됩니다 (저장소에 비밀번호를 올리지 않도록):
-    BOOTH_API_KEY, BOOTH_EMAIL, BOOTH_PASSWORD   (선택: BOOTH_REFERER)
+    BOOTH_API_KEY, BOOTH_USER, BOOTH_PASSWORD   (선택: BOOTH_LOGIN_DOMAIN, BOOTH_REFERER)
 
 OpenCV(cv2) 게임이라면 StudentIdInput 을 쓰면 키 입력/화면 문구까지 처리됩니다. README.md 참고.
 """
@@ -31,6 +31,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+# config.js 의 loginDomain 과 같게. 아이디 "booth" → Firebase 계정 "booth@card2026-festa.app"
+LOGIN_DOMAIN = "card2026-festa.app"
 
 DEFAULT_SETTINGS = {
     "idMin": 5,
@@ -46,14 +49,15 @@ class BoothDBError(Exception):
 
 class BoothDB:
     def __init__(self, database_url, game, device=None, timeout=8, pending_file=None,
-                 api_key=None, email=None, password=None, referer=None):
+                 api_key=None, user=None, password=None, referer=None, login_domain=None):
         """
         database_url : config.js 의 databaseURL 과 같은 주소
         game         : config.js 의 games 에 있는 id (예: "pose")
         device       : 기록에 남을 기기 이름 (예: "자세 따라하기 노트북")
         api_key      : config.js 의 apiKey            (없으면 환경변수 BOOTH_API_KEY)
-        email        : 부스 계정 이메일                (없으면 환경변수 BOOTH_EMAIL)
+        user         : 부스 계정 아이디 (예: "booth")  (없으면 환경변수 BOOTH_USER)
         password     : 부스 계정 비밀번호              (없으면 환경변수 BOOTH_PASSWORD)
+        login_domain : 아이디 뒤에 붙는 도메인         (없으면 BOOTH_LOGIN_DOMAIN, 그것도 없으면 LOGIN_DOMAIN)
         referer      : API 키를 웹사이트 주소로 제한했을 때, 허용한 주소 (없으면 BOOTH_REFERER)
         """
         if not database_url or not database_url.startswith("http"):
@@ -67,8 +71,11 @@ class BoothDB:
         self._settings_time = 0
         self._lock = threading.Lock()
         self.api_key = api_key or os.environ.get("BOOTH_API_KEY")
-        self.email = email or os.environ.get("BOOTH_EMAIL")
+        self.user = (user or os.environ.get("BOOTH_USER") or "").strip() or None
         self.password = password or os.environ.get("BOOTH_PASSWORD")
+        domain = (login_domain or os.environ.get("BOOTH_LOGIN_DOMAIN") or LOGIN_DOMAIN).lstrip("@")
+        # 아이디에 @ 가 있으면 이메일로 보고 그대로 씀
+        self.email = None if not self.user else (self.user if "@" in self.user else f"{self.user.lower()}@{domain}")
         self.referer = referer or os.environ.get("BOOTH_REFERER")
         if self.email and not (self.api_key and self.password):
             raise BoothDBError("로그인하려면 api_key(config.js 의 apiKey)와 password 가 모두 필요해요.")
@@ -90,7 +97,7 @@ class BoothDB:
         except urllib.error.HTTPError as e:
             text = e.read().decode("utf-8", errors="ignore")
             if "INVALID_LOGIN_CREDENTIALS" in text or "INVALID_PASSWORD" in text or "EMAIL_NOT_FOUND" in text:
-                raise BoothDBError("로그인 실패: 이메일 또는 비밀번호가 맞지 않아요.")
+                raise BoothDBError("로그인 실패: 아이디 또는 비밀번호가 맞지 않아요.")
             if "REFERER" in text.upper():
                 raise BoothDBError("로그인 실패: API 키가 웹사이트 주소로 제한돼 있어요. referer(BOOTH_REFERER)에 허용한 주소를 넣으세요.")
             raise BoothDBError(f"로그인 실패 ({e.code}): {text[:200]}")
@@ -148,7 +155,7 @@ class BoothDB:
                 return self._req(method, path, body, headers, _retried=True)
             if e.code in (401, 403):
                 if not self.email:
-                    raise BoothDBError("DB가 로그인을 요구해요. 부스 계정(email, password)과 api_key 를 넣으세요. (환경변수 BOOTH_EMAIL, BOOTH_PASSWORD, BOOTH_API_KEY)")
+                    raise BoothDBError("DB가 로그인을 요구해요. 부스 계정(user, password)과 api_key 를 넣으세요. (환경변수 BOOTH_USER, BOOTH_PASSWORD, BOOTH_API_KEY)")
                 raise BoothDBError("권한이 없어요. 이 계정으로는 할 수 없는 작업이거나 보안 규칙을 확인해야 해요.")
             try:
                 return e.code, etag, json.loads(text)
@@ -463,7 +470,7 @@ if __name__ == "__main__":
 
     if len(sys.argv) < 3:
         print("사용법: python booth_db.py <databaseURL> <학번> [게임id]")
-        print("  로그인 정보는 환경변수로: BOOTH_API_KEY, BOOTH_EMAIL, BOOTH_PASSWORD")
+        print("  로그인 정보는 환경변수로: BOOTH_API_KEY, BOOTH_USER, BOOTH_PASSWORD")
         sys.exit(1)
     db = BoothDB(sys.argv[1], game=sys.argv[3] if len(sys.argv) > 3 else "pose", device="연결 테스트")
     print("설정:", db.settings())
