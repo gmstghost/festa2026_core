@@ -91,6 +91,7 @@ a{color:inherit}
 .home-title{font-family:var(--display);font-weight:400;font-size:clamp(44px,8vw,92px);line-height:1;margin:28px 0 10px;letter-spacing:-.01em}
 .home-lead{font-size:19px;margin:0 0 26px;opacity:.9}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.tile:last-child:nth-child(odd){grid-column:1/-1}
 .tile{display:grid;grid-template-columns:86px 1fr;min-height:132px;text-decoration:none}
 .tile-stub{display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:22px;color:var(--cobalt);border-right:2px dashed #C9CFE6;margin:14px 0}
 .tile-main{padding:20px 26px 20px 22px;display:flex;flex-direction:column;justify-content:center;gap:6px}
@@ -307,8 +308,28 @@ textarea.in{height:auto;min-height:220px;padding:10px 12px;font-family:var(--bod
 .bd-best .bs strong{font-family:var(--display);font-weight:400;font-size:4.4vh;line-height:1.1}
 .bd-best .bs span{font-size:2.2vh;font-weight:600;opacity:.8;overflow:hidden;text-overflow:ellipsis}
 .bd-exit{position:fixed;right:10px;bottom:6px;font-size:12px;opacity:.25;text-decoration:none}
+/* 게임별 전광판 (#/games) */
+.gboard{height:100vh;display:grid;grid-template-rows:auto 1fr;gap:2.6vh;padding:3.4vh 2vw 3vh;overflow:hidden}
+.gb-cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:1.1vw;min-height:0}
+.gb-col{display:grid;grid-template-rows:auto 1fr;background:var(--cobalt-2);border-radius:2vh;border-top:1.2vh solid var(--c);padding:1.8vh .7vw 1.2vh;min-height:0}
+.gb-col header{display:flex;align-items:baseline;justify-content:space-between;gap:.6vw;padding:0 .5vw 1.4vh;white-space:nowrap}
+.gb-col h2{font-family:var(--display);font-weight:400;font-size:min(3.8vh,2vw);line-height:1.1;margin:0;overflow:hidden;text-overflow:ellipsis}
+.gb-count{font-size:min(2vh,1vw);font-weight:700;opacity:.8}
+.gb-rows{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));gap:.7vh;min-height:0}
+.gb-row{display:grid;grid-template-columns:min(4.4vh,2.3vw) minmax(0,1fr) auto;align-items:center;gap:.5vw;padding:0 .6vw;border-radius:1.2vh;background:rgba(255,255,255,.07);min-height:0}
+.gb-rank{font-family:var(--display);font-size:min(3.4vh,1.8vw);color:rgba(255,255,255,.6)}
+.gb-who{min-width:0;line-height:1.2}
+.gb-who span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.gb-name{font-size:min(2.7vh,1.45vw);font-weight:800}
+.gb-sid{font-size:min(1.8vh,.95vw);font-weight:700;opacity:.75}
+.gb-score{font-family:var(--display);font-size:min(3.8vh,2vw);color:var(--ticket)}
+.gb-row.top .gb-rank{color:var(--ticket)}
+.gb-row.first{background:#fff;color:var(--ink)}
+.gb-row.first .gb-rank,.gb-row.first .gb-score{color:var(--cobalt)}
+.gb-row.first .gb-sid{color:var(--muted);opacity:1}
+.gb-empty{grid-row:1 / span 3;display:flex;align-items:center;justify-content:center;text-align:center;font-size:min(2.4vh,1.3vw);font-weight:700;opacity:.8;border:.3vh dashed rgba(255,255,255,.3);border-radius:1.2vh}
 @media (prefers-reduced-motion:no-preference){
-  .bd-row.bump{animation:bump 1.4s ease-out}
+  .bd-row.bump,.gb-row.bump{animation:bump 1.4s ease-out}
   @keyframes bump{0%{box-shadow:0 0 0 .5vh var(--ticket)}100%{box-shadow:0 0 0 0 rgba(255,216,58,0)}}
 }
 </style>
@@ -492,6 +513,7 @@ function route() {
   if (view === 'booth') return arg ? viewBooth(arg) : viewBoothPicker();
   if (view === 'admin') return viewAdmin(arg || 'dash');
   if (view === 'board') return viewBoard();
+  if (view === 'games') return viewGameBoard();
   currentView = 'home';
   return viewHome();
 }
@@ -514,6 +536,7 @@ function viewHome() {
         tile('kiosk', '입구', '입장 키오스크', '학번으로 입장 등록하고, 내 점수를 확인해요.') +
         tile('booth', '부스', '점수 입력', (manual.length ? esc(joinKo(manual)) + ' 부스에서' : '부스에서') + ' 관리자가 점수를 입력해요.') +
         tile('board', '무대', '전광판', '실시간 순위를 TV나 프로젝터에 크게 띄워요.') +
+        tile('games', '무대', '게임별 전광판', '게임마다 순위를 따로 보여줘요. 두 번째 모니터에 띄워요.') +
         tile('admin', '본부', '관리자', '현황, 순위, 점수 수정, 설정, 백업을 관리해요.') +
       '</nav>' +
       (C.mode === 'demo' ? '<p class="notice">데모 모드예요. 이 브라우저 안에만 저장되고 다른 기기와 공유되지 않아요. 축제 때는 config.js에 Firebase 설정을 넣으세요.</p>' : '') +
@@ -1316,6 +1339,51 @@ function viewBoard() {
   later(C.db.on('players', function (v) { st.players = v || {}; render(); }));
   later(C.db.on('scores', function (v) { st.scores = v || {}; render(); }));
   later(C.onSettings(render));
+}
+
+/* ===== 게임별 전광판 ================================================= */
+function viewGameBoard() {
+  setTheme('blue', 'games');
+  var TOP = 10, st = { players: {}, scores: {} }, prev = null, ready = {};
+  app.innerHTML =
+    '<div class="gboard">' +
+      '<header class="bd-head"><div><h1 class="bd-title"></h1><p class="bd-sub">게임별 실시간 순위. 게임마다 상위 ' + TOP + '명이에요.</p></div></header>' +
+      '<div class="gb-cols" id="gb-cols" style="--n:' + GAMES.length + '"></div>' +
+      '<a class="bd-exit" href="#/">나가기</a>' +
+    '</div>';
+  /* 점수 높은 순. 동점이면 먼저 끝낸 학생이 위 (총점 전광판과 같은 규칙) */
+  function ranking(gid) {
+    var gs = st.scores[gid] || {};
+    return Object.keys(gs).filter(function (sid) { return gs[sid] && gs[sid].status !== 'playing'; }).map(function (sid) {
+      return { sid: sid, name: C.nameOf(sid, st.players[sid]), score: Number(gs[sid].score) || 0, at: gs[sid].at || Infinity };
+    }).sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.at !== b.at) return a.at - b.at;
+      return a.sid < b.sid ? -1 : 1;
+    });
+  }
+  var render = throttle(function () {
+    if (!$('#gb-cols')) return;
+    $('.bd-title').textContent = C.settings.title;
+    if (!ready.players || !ready.scores) return;
+    var seen = {};
+    $('#gb-cols').innerHTML = GAMES.map(function (g) {
+      var rows = ranking(g.id);
+      rows.forEach(function (r) { seen[g.id + '/' + r.sid] = r.score; });
+      return '<section class="gb-col" style="--c:' + g.color + '"><header><h2>' + esc(g.name) + '</h2><span class="gb-count num">' + fmtNum(rows.length) + '명 완료</span></header>' +
+        '<ol class="gb-rows" aria-label="' + esc(g.name) + ' 상위 ' + TOP + '명">' + (rows.length ? rows.slice(0, TOP).map(function (r, i) {
+          var bump = prev && prev[g.id + '/' + r.sid] !== r.score;
+          return '<li class="gb-row' + (i === 0 ? ' first' : '') + (i < 3 ? ' top' : '') + (bump ? ' bump' : '') + '"><span class="gb-rank num">' + (i + 1) + '</span>' +
+            '<span class="gb-who">' + (r.name ? '<span class="gb-name">' + esc(r.name) + '</span><span class="gb-sid num">' + esc(r.sid) + '</span>' : '<span class="gb-name num">' + esc(r.sid) + '</span>') + '</span>' +
+            '<span class="gb-score num">' + fmtNum(r.score) + '</span></li>';
+        }).join('') : '<li class="gb-empty">아직 기록이 없어요</li>') + '</ol></section>';
+    }).join('');
+    prev = seen;
+  });
+  later(C.db.on('players', function (v) { st.players = v || {}; ready.players = true; render(); }));
+  later(C.db.on('scores', function (v) { st.scores = v || {}; ready.scores = true; render(); }));
+  later(C.onSettings(render));
+  render();
 }
 
 /* ===== 시작 ========================================================== */
