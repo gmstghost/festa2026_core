@@ -1,0 +1,20 @@
+:root{
+  --cobalt:#2238D6; --cobalt-2:#1A2CB0; --cobalt-3:#3349E6;
+  --ink:#10153D; --ink-2:#2B3163; --muted:#5D648C;
+  --paper:#F2F4FB; --line:#D8DDEE; --line-2:#ECEFF7;
+  --ticket:#FFD83A; --pink:#FF5C8A; --pink-ink:#C81E4E; --mint:#2FD08A; --mint-ink:#0E8A55;
+  --display:"Black Han Sans","Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;
+  --body:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:var(--body);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;line-height:1.45;-webkit-tap-highlight-color:transparent;word-break:keep-all;overflow-wrap:anywhere}
+body.theme-blue{background:var(--cobalt);color:#fff}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--ticket);outline-offset:2px}
+.theme-paper :focus-visible{outline-color:var(--cobalt)}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

@@ -56,7 +56,9 @@ DB는 **Firebase Realtime Database 무료(Spark) 요금제**를 씁니다. 카�
 
 | 파일 | 하는 일 |
 |---|---|
-| `index.html` | 중앙제어 프로그램. 입장 키오스크, 점수 입력, 전광판, 관리자 화면이 모두 들어 있어요. |
+| `index.html` | 중앙제어 프로그램을 여는 파일. `css/`와 `js/`를 순서대로 불러와요. |
+| `css/` | 화면 디자인. 공통(`base`, `components`)과 화면별 파일 |
+| `js/` | 화면 동작. 공통 코드와 화면별 파일 (아래 표 참고) |
 | `config.js` | **설정 파일.** Firebase 연결 정보와 게임 목록. 이 파일만 고치면 됩니다. |
 | `booth-sdk.js` | 공용 코어 + HTML/JS 게임 연동 라이브러리 (홀짝, 탄막 피하기 등) |
 | `game-example.html` | SDK로 만든 홀짝 게임 예시. 그대로 써도 되고 연동 방법을 참고해도 돼요. |
@@ -64,6 +66,24 @@ DB는 **Firebase Realtime Database 무료(Spark) 요금제**를 씁니다. 카�
 | `database.rules.json` | Firebase 보안 규칙 (콘솔에 붙여넣기). 로그인한 계정만 읽고 쓸 수 있어요. |
 | `CONTRIBUTING.md` | 게임 DB 연동 가이드 (새 게임 추가, REST 직접 연동, 테스트) |
 | `vendor/` | Firebase 라이브러리 사본(앱, DB, 로그인). 인터넷 CDN이 막혀도 동작하도록 같이 둡니다. |
+
+### 고치고 싶은 화면 찾기
+
+| 화면 | 주소 | 동작 | 디자인 |
+|---|---|---|---|
+| 홈 | `#/` | `js/views/home.js` | `css/home.css` |
+| 입장 키오스크 | `#/kiosk` | `js/views/kiosk.js` | `css/kiosk.css` |
+| 부스 선택, 점수 입력 | `#/booth` | `js/views/booth.js` | `css/booth.css` |
+| 총점 전광판 | `#/board` | `js/views/board.js` | `css/board.css` |
+| 게임별 전광판 | `#/games` | `js/views/game-board.js` | `css/board.css` |
+| 운영 시간표 | `#/shift` | `js/views/shift.js`, 이미지 저장은 `js/views/shift-image.js` | `css/shift.css` |
+| 관리자 | `#/admin` | `js/views/admin/index.js`(틀)과 탭별 파일 `dash`(현황), `rank`(순위), `student`(학생 조회), `log`(기록), `settings`(설정), `data`(데이터) | `css/admin.css` |
+
+공통 코드: `js/app.js`(공유 이름 공간 `BoothApp`), `js/util.js`(작은 도구), `js/router.js`(화면 전환), `js/ui.js`(토스트, 모달, 키패드), `js/auth.js`(화면 비밀번호), `js/main.js`(시작)
+
+- 새 파일을 만들면 `index.html`에 `<script>`나 `<link>`를 추가하세요. **불러오는 순서**가 중요해요: 공통 → 화면 → `js/main.js`.
+- `index.html`을 더블클릭해도 열리도록 일반 `<script>`를 써요. `import`/`export`(ES 모듈)로 바꾸면 그렇게 열 수 없어요.
+- 기기에 옮길 때는 `index.html`만이 아니라 **폴더 전체**를 복사하세요.
 
 ## 0. 먼저 둘러보기 (데모 모드)
 

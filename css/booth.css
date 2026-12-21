@@ -1,0 +1,32 @@
+/* 부스 선택 / 점수 입력 --------------------------------------------- */
+.picker{max-width:560px;margin:0 auto;padding:10px 16px 32px}
+.pk-title{font-family:var(--display);font-weight:400;font-size:40px;margin:18px 0 18px}
+.pk-group{font-size:15px;font-weight:700;opacity:.75;margin:22px 0 8px}
+.pk-list{display:grid;gap:10px}
+.pk-item{display:flex;align-items:center;gap:14px;padding:18px;border-radius:16px;background:var(--cobalt-2);text-decoration:none;border-left:8px solid var(--c)}
+.pk-name{font-size:22px;font-weight:800;flex:1}
+.pk-tag{font-size:13px;opacity:.75}
+.booth{max-width:520px;margin:0 auto;padding:8px 14px 28px}
+.b-title{display:flex;align-items:center;gap:12px;font-family:var(--display);font-weight:400;font-size:34px;margin:6px 0 10px}
+.b-title .chip{width:16px;height:16px;border-radius:50%;background:var(--c);flex:none}
+.b-warn{margin:-2px 0 12px;padding:10px 12px;border-radius:10px;background:rgba(255,216,58,.14);color:#FFF1B3;font-size:14px;font-weight:600}
+.b-fields{background:var(--cobalt-2);border-radius:20px;padding:12px;display:grid;gap:8px}
+.field{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:8px;min-height:68px;padding:6px 14px;border-radius:14px;background:rgba(0,0,0,.2);border:3px solid transparent;text-align:left;color:#fff;width:100%}
+.field.active{border-color:var(--ticket)}
+.field:disabled{opacity:.45;cursor:default}
+.field .lbl{font-weight:700;opacity:.8}
+.field .val{font-family:var(--display);font-size:36px;color:var(--ticket);letter-spacing:.06em;line-height:1.1}
+.field .val.ph{font-family:var(--body);font-size:16px;letter-spacing:0;color:rgba(255,255,255,.45);font-weight:600}
+.field .max{font-size:13px;opacity:.7}
+.b-status{min-height:46px;margin:0;padding:4px 6px;font-weight:700;line-height:1.35}
+.b-status.ok{color:#9BF5C9}
+.b-status.err{color:#FFC2D3}
+.b-pad{margin-top:12px}
+.recent{margin-top:22px}
+.recent h2{font-size:15px;margin:0 0 8px;opacity:.8}
+.recent ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.recent li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.16)}
+.recent .who{font-weight:700}
+.recent .who small{opacity:.7;font-weight:600;margin-left:6px}
+.recent .sc{font-family:var(--display);font-size:22px;color:var(--ticket)}
+.recent .empty{opacity:.65;padding:6px 2px;background:none}
