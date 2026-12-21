@@ -273,21 +273,45 @@ textarea.in{height:auto;min-height:220px;padding:10px 12px;font-family:var(--bod
   .adm-brand{display:none}
 }
 
-/* 운영 시간표 (#/shift) */
-.sh{max-width:1080px;margin:0 auto;padding:14px 20px 60px}
-.sh h1{font-family:var(--display);font-weight:400;font-size:40px;line-height:1.1;margin:16px 0 18px}
-.sh h2{font-size:19px;margin:0 0 10px}
+/* 운영 시간표 (#/shift): 전광판과 같은 색 */
+.sh{max-width:1240px;margin:0 auto;padding:14px 20px 60px}
+.sh-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 18px}
+.sh h1{font-family:var(--display);font-weight:400;font-size:clamp(36px,5vw,56px);line-height:1.05;margin:0}
+.sh h2{font-size:18px;margin:0 0 10px}
 .sh .toolbar{margin:0}
+.sh .chk input{accent-color:var(--ticket)}
+.sh .in{background:rgba(0,0,0,.2);border-color:rgba(255,255,255,.2);color:#fff;color-scheme:dark}
+.sh .in::placeholder{color:rgba(255,255,255,.55)}
+.sh .in:focus{border-color:var(--ticket)}
+.sh .in option{color:#fff;background:var(--ink)}
+.sh-card{background:var(--cobalt-2);border-radius:18px;padding:18px 20px;min-width:0}
 .sh-sec{margin-top:16px}
 .sh-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
-.sh-colhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.sh-time{display:flex;align-items:center;gap:8px;min-height:40px;margin-bottom:10px;font-weight:700}
-.sh-list{list-style:none;margin:0;padding:0}
-.sh-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line-2)}
-.sh-list .nm{flex:1;min-width:90px;font-weight:700;font-size:17px}
-.sh-list .empty{color:var(--muted)}
-.sh-list .tel{color:var(--cobalt);font-weight:700;font-size:17px;padding:6px 8px}
-@media (max-width:700px){.sh-cols{grid-template-columns:1fr}.sh .toolbar .in{flex:1 1 100%}}
+.sh-cols.sh-edit{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sh-col{border-top:9px solid var(--c)}
+.sh-col.over{box-shadow:0 0 0 4px var(--ticket)}
+.sh-colhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.sh-col h2{font-family:var(--display);font-weight:400;font-size:30px;line-height:1.1;margin:0}
+.sh-count{font-weight:700;opacity:.8;white-space:nowrap}
+.sh-time{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:40px;margin-bottom:12px;font-weight:700;color:var(--ticket)}
+.sh-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sh-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:48px;padding:6px 10px 6px 14px;border-radius:12px;background:rgba(255,255,255,.09)}
+.sh-list .nm{flex:1;min-width:0;font-weight:800;font-size:18px}
+.sh-list .empty{background:none;border:2px dashed rgba(255,255,255,.3);opacity:.8;font-weight:600;justify-content:center;text-align:center}
+.sh-list .tel{color:var(--ticket);font-weight:700;font-size:18px;padding:6px 8px}
+.sh-cols.sh-edit li[data-id]{flex-wrap:nowrap;padding-left:4px;cursor:grab;user-select:none;-webkit-user-select:none}
+.sh-grip,.sh-x{flex:none;width:36px;height:40px;border:0;border-radius:8px;background:none;color:rgba(255,255,255,.7);font-size:20px;line-height:1;padding:0}
+.sh-grip{cursor:grab;touch-action:none;-webkit-touch-callout:none}
+.sh-list li.dragging{opacity:.35}
+.sh-ghost{position:fixed;left:0;top:0;z-index:70;pointer-events:none;background:#fff;color:var(--ink);font-weight:800;font-size:18px;padding:12px 18px;border-radius:12px;box-shadow:0 12px 30px rgba(16,21,61,.45)}
+body.sh-dragging,body.sh-dragging *{cursor:grabbing!important}
+@media (max-width:760px){
+  .sh{padding:10px 12px 40px}.sh-card{padding:14px 12px}
+  .sh .toolbar .in{flex:1 1 100%}
+  .sh-cols{gap:10px}.sh-cols.sh-edit{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sh-pool{grid-column:1/-1}
+  .sh-time .in{width:100%}.sh-grip,.sh-x{width:30px}.sh-list .nm{font-size:16px}
+}
 
 /* 전광판 ------------------------------------------------------------- */
 .board{height:100vh;display:grid;grid-template-rows:auto 1fr;gap:2.6vh;padding:3.4vh 3vw 3vh;overflow:hidden}
@@ -891,7 +915,7 @@ function renderBooth(g) {
    settings/shift 에 저장: people/{id} {name, slot(0=미배정,1,2)}, times/t1·t2 {start,end}, contacts/{id} {name, phone}
    보기는 부스 관리자 비밀번호, 고치기는 관리자 계정만 (settings 보안 규칙을 그대로 씀) */
 function viewShift() {
-  setTheme('paper', 'shift');
+  setTheme('blue', 'shift');
   var seq = routeSeq;
   app.innerHTML = '<div class="center"><p class="hint">비밀번호 확인 중…</p></div>';
   requireStaff().then(function (ok) {
@@ -902,24 +926,24 @@ function viewShift() {
 }
 function renderShift() {
   var ROOT = 'settings/shift', canEdit = C.isAdmin, editing = null;
+  var COLORS = ['#B9C2F5', '#FF5C8A', '#2FD08A'], LABELS = ['배정 전', '1타임', '2타임'];
   function col(n) {
-    return '<section class="panel"><div class="sh-colhead"><h2>' + n + '타임</h2><span class="hint num" id="sh-n' + n + '"></span></div>' +
-      '<div class="sh-time num" data-slot="' + n + '">' + (canEdit
+    return '<section class="sh-card sh-col' + (n ? '' : ' sh-pool') + '" data-drop="' + n + '" style="--c:' + COLORS[n] + '"><div class="sh-colhead"><h2>' + LABELS[n] + '</h2><span class="sh-count num" id="sh-n' + n + '"></span></div>' +
+      (n ? '<div class="sh-time num" data-slot="' + n + '">' + (canEdit
         ? '<input class="in" type="time" name="start" aria-label="' + n + '타임 시작 시각"> ~ <input class="in" type="time" name="end" aria-label="' + n + '타임 끝 시각">'
-        : '') + '</div><ul class="sh-list" id="sh-l' + n + '"></ul></section>';
+        : '') + '</div>' : '') + '<ul class="sh-list" id="sh-l' + n + '"></ul></section>';
   }
   app.innerHTML =
     '<div class="sh">' +
       '<header class="topbar"><a class="back" href="#/">‹ 처음</a><span class="conn"></span></header>' +
-      '<h1>운영 시간표</h1>' +
-      '<section class="panel"><h2>프로그램 총괄 · AS 담당자</h2><ul class="sh-list" id="sh-contacts"></ul>' +
-        (canEdit ? '<form class="toolbar" id="sh-cform" autocomplete="off" novalidate style="margin-top:10px"><input class="in" name="name" maxlength="20" placeholder="이름" aria-label="담당자 이름"><input class="in" name="phone" type="tel" maxlength="20" placeholder="010-0000-0000" aria-label="담당자 연락처"><button class="btn primary" type="submit">담당자 추가</button><button class="btn ghost" type="button" data-act="c-cancel" hidden>취소</button></form>' : '') +
+      '<div class="sh-head"><h1>운영 시간표</h1><div class="toolbar"><label class="chk"><input type="checkbox" id="sh-withtel" checked> 이미지에 담당자 연락처 넣기</label><button type="button" class="btn yellow" data-act="image">이미지로 저장</button></div></div>' +
+      '<section class="sh-card"><h2>프로그램 총괄 · AS 담당자</h2><ul class="sh-list" id="sh-contacts"></ul>' +
+        (canEdit ? '<form class="toolbar" id="sh-cform" autocomplete="off" novalidate style="margin-top:10px"><input class="in" name="name" maxlength="20" placeholder="이름" aria-label="담당자 이름"><input class="in" name="phone" type="tel" maxlength="20" placeholder="010-0000-0000" aria-label="담당자 연락처"><button class="btn yellow" type="submit">담당자 추가</button><button class="btn ghost" type="button" data-act="c-cancel" hidden>취소</button></form>' : '') +
       '</section>' +
       (canEdit
-        ? '<section class="panel sh-sec"><h2>운영 인원 추가</h2><form class="toolbar" id="sh-form" autocomplete="off" novalidate><input class="in" name="names" style="flex:1 1 240px" placeholder="이름 (여러 명은 쉼표로 구분)" aria-label="운영 인원 이름"><select class="in" name="slot" aria-label="넣을 타임"><option value="0">나중에 배정</option><option value="1">1타임</option><option value="2">2타임</option></select><button class="btn primary" type="submit">추가</button></form></section>'
+        ? '<section class="sh-card sh-sec"><h2>운영 인원 추가</h2><form class="toolbar" id="sh-form" autocomplete="off" novalidate><input class="in" name="names" style="flex:1 1 240px" placeholder="이름 (여러 명은 쉼표로 구분)" aria-label="운영 인원 이름"><button class="btn yellow" type="submit">추가</button></form><p class="hint" style="margin:10px 0 0">추가한 이름을 끌어서 1타임이나 2타임에 놓으세요. 휴대폰에서는 이름 왼쪽 ⠿ 를 잡고 끌어요.</p></section>'
         : '<p class="hint sh-sec">시간표는 관리자 계정으로 로그인한 기기에서 고칠 수 있어요.</p>') +
-      '<section class="panel sh-sec" id="sh-pool" hidden><div class="sh-colhead"><h2>아직 배정 안 됨</h2><span class="hint num" id="sh-n0"></span></div><ul class="sh-list" id="sh-l0"></ul></section>' +
-      '<div class="sh-cols">' + col(1) + col(2) + '</div>' +
+      '<div class="sh-cols' + (canEdit ? ' sh-edit' : '') + '">' + (canEdit ? col(0) : '') + col(1) + col(2) + '</div>' +
     '</div>';
   mountConn();
   var root = $('.sh'), cform = $('#sh-cform'), form = $('#sh-form');
@@ -930,25 +954,28 @@ function renderShift() {
     return Object.keys(m).sort().map(function (id) { return Object.assign({ id: id }, m[id]); });
   }
   function slotOf(p) { return p.slot === 1 || p.slot === 2 ? p.slot : 0; }
+  function timeText(n) { var t = (data().times || {})['t' + n] || {}; return t.start || t.end ? (t.start || '') + ' ~ ' + (t.end || '') : ''; }
   function fail(e) { toast(C.friendlyError(e), 'err', 5000); }
   /* 연결을 확인하고 저장. 끊겨 있으면 저장하지 않고 알려줌 */
   function write(fn) { return Promise.resolve().then(function () { C.requireOnline(); return fn(); }); }
 
+  var drag = null;
   function render() {
+    if (drag && drag.ghost) { drag.stale = true; return; }   // 끄는 중에는 목록을 다시 그리지 않음
     var people = list('people'), times = data().times || {};
-    [0, 1, 2].forEach(function (n) {
+    (canEdit ? [0, 1, 2] : [1, 2]).forEach(function (n) {
       var rows = people.filter(function (p) { return slotOf(p) === n; });
       $('#sh-n' + n).textContent = rows.length + '명';
       $('#sh-l' + n).innerHTML = rows.map(function (p) {
-        return '<li data-id="' + esc(p.id) + '"><span class="nm">' + esc(p.name) + '</span>' + (canEdit
-          ? [1, 2, 0].filter(function (t) { return t !== n; }).map(function (t) { return '<button type="button" class="btn small' + (t ? ' primary' : ' ghost') + '" data-move="' + t + '">' + (t ? t + '타임으로' : '배정 취소') + '</button>'; }).join('') +
-            '<button type="button" class="btn small ghost" data-act="p-del" aria-label="' + esc(p.name) + ' 삭제">삭제</button>'
-          : '') + '</li>';
-      }).join('') || '<li class="empty">아직 배정된 사람이 없어요.</li>';
-      if (!n) { $('#sh-pool').hidden = !rows.length; return; }
-      var t = times['t' + n] || {}, box = $('.sh-time[data-slot="' + n + '"]');
+        return '<li data-id="' + esc(p.id) + '">' +
+          (canEdit ? '<button type="button" class="sh-grip" aria-label="' + esc(p.name) + ' 옮기기. 끌어서 놓거나 숫자 1, 2, 0(배정 전) 키를 누르세요">⠿</button>' : '') +
+          '<span class="nm">' + esc(p.name) + '</span>' +
+          (canEdit ? '<button type="button" class="sh-x" data-act="p-del" aria-label="' + esc(p.name) + ' 삭제">✕</button>' : '') + '</li>';
+      }).join('') || '<li class="empty">' + (!canEdit ? '아직 배정된 사람이 없어요' : n ? '여기로 끌어다 놓으세요' : people.length ? '모두 배정했어요' : '이름을 추가하세요') + '</li>';
+      if (!n) return;
+      var box = $('.sh-time[data-slot="' + n + '"]'), t = times['t' + n] || {};
       if (canEdit) $$('input', box).forEach(function (i) { if (i !== document.activeElement) i.value = t[i.name] || ''; });
-      else box.textContent = t.start || t.end ? (t.start || '') + ' ~ ' + (t.end || '') : '시간 미정';
+      else box.textContent = timeText(n) || '시간 미정';
     });
     $('#sh-contacts').innerHTML = list('contacts').map(function (c) {
       return '<li data-id="' + esc(c.id) + '"><span class="nm">' + esc(c.name) + '</span><a class="tel num" href="tel:' + esc(String(c.phone).replace(/[^0-9+]/g, '')) + '">' + esc(c.phone) + '</a>' +
@@ -957,7 +984,139 @@ function renderShift() {
   }
   later(C.onSettings(render));
   render();
+
+  /* 이미지 저장: 화면과 같은 색으로 캔버스에 그려 PNG로 받음 */
+  function drawImage(withTel) {
+    var W = 1600, M = 60, GAP = 40, CW = (W - M * 2 - GAP) / 2, ROW = 76, STEP = 88, HEAD = 190;
+    var DISP = '"Black Han Sans","Malgun Gothic",sans-serif', BODY = '"Pretendard Variable",Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+    var title = C.settings.title + ' 운영 시간표', contacts = list('contacts'), people = list('people');
+    var cols = [1, 2].map(function (n) { return people.filter(function (p) { return slotOf(p) === n; }); });
+    var all = title + '타임명프로그램 총괄 · AS 담당자아직 배정된 사람이 없어요시간 미정0123456789~:-' + contacts.concat(people).map(function (x) { return x.name; }).join('');
+    var fonts = document.fonts ? Promise.all([document.fonts.load('400 60px "Black Han Sans"', all), document.fonts.load('800 30px "Pretendard Variable"', all)]).catch(function () {}) : Promise.resolve();
+    var limit = new Promise(function (r) { setTimeout(r, 4000); });   // 글꼴을 못 받아도 기본 글꼴로 저장
+    return Promise.race([fonts, limit]).then(function () {
+      var rows = Math.max(1, Math.ceil(Math.max(cols[0].length, cols[1].length) / 2));
+      var top = 170, contactH = contacts.length ? 84 + contacts.length * 60 : 0;
+      var colY = top + (contactH ? contactH + GAP : 0), colH = HEAD + rows * STEP + 24;
+      var cv = document.createElement('canvas'), x = cv.getContext('2d');
+      cv.width = W; cv.height = colY + colH + M;
+      function box(l, t, w, h, r, color) {
+        x.fillStyle = color; x.beginPath();
+        x.moveTo(l + r, t); x.arcTo(l + w, t, l + w, t + h, r); x.arcTo(l + w, t + h, l, t + h, r); x.arcTo(l, t + h, l, t, r); x.arcTo(l, t, l + w, t, r);
+        x.closePath(); x.fill();
+      }
+      function text(str, l, t, font, color, align, max) { x.font = font; x.fillStyle = color; x.textAlign = align || 'left'; x.textBaseline = 'middle'; x.fillText(str, l, t, max); }
+      x.fillStyle = '#2238D6'; x.fillRect(0, 0, W, cv.height);
+      text(title, M, 96, '400 76px ' + DISP, '#fff', 'left', W - M * 2);
+      if (contactH) {
+        box(M, top, W - M * 2, contactH, 24, '#1A2CB0');
+        text('프로그램 총괄 · AS 담당자', M + 32, top + 42, '700 28px ' + BODY, 'rgba(255,255,255,.8)');
+        contacts.forEach(function (c, i) {
+          var y = top + 96 + i * 60;
+          text(c.name, M + 32, y, '800 38px ' + BODY, '#fff', 'left', 700);
+          if (withTel) text(c.phone, W - M - 32, y, '800 38px ' + BODY, '#FFD83A', 'right', 600);
+        });
+      }
+      cols.forEach(function (ps, i) {
+        var l = M + i * (CW + GAP), cell = (CW - 48 - 12) / 2;
+        box(l, colY, CW, colH, 24, COLORS[i + 1]);
+        box(l, colY + 14, CW, colH - 14, 20, '#1A2CB0');
+        text(LABELS[i + 1], l + 32, colY + 72, '400 58px ' + DISP, '#fff');
+        text(ps.length + '명', l + CW - 32, colY + 74, '700 32px ' + BODY, 'rgba(255,255,255,.8)', 'right');
+        text(timeText(i + 1) || '시간 미정', l + 32, colY + 138, '800 38px ' + BODY, '#FFD83A');
+        if (!ps.length) text('아직 배정된 사람이 없어요', l + CW / 2, colY + HEAD + ROW / 2, '600 28px ' + BODY, 'rgba(255,255,255,.7)', 'center');
+        ps.forEach(function (p, k) {
+          var cl = l + 24 + (k % 2) * (cell + 12), ct = colY + HEAD + Math.floor(k / 2) * STEP;
+          box(cl, ct, cell, ROW, 16, '#3447BB');
+          text(p.name, cl + 24, ct + ROW / 2 + 1, '800 34px ' + BODY, '#fff', 'left', cell - 48);
+        });
+      });
+      return new Promise(function (resolve, reject) { cv.toBlob(function (b) { if (b) resolve(b); else reject(new Error('이미지를 만들지 못했어요.')); }, 'image/png'); });
+    });
+  }
+  $('[data-act=image]').addEventListener('click', function (e) {
+    var btn = e.currentTarget;
+    btn.disabled = true;
+    drawImage($('#sh-withtel').checked).then(function (blob) {
+      downloadFile('운영시간표_' + stamp() + '.png', blob, 'image/png');
+      var left = list('people').filter(function (p) { return !slotOf(p); }).length;
+      toast('이미지를 저장했어요.' + (left ? ' 배정 전인 ' + left + '명은 빠져 있어요.' : ''), '', 4500);
+    }).catch(fail).then(function () { btn.disabled = false; });
+  });
   if (!canEdit) return;
+
+  /* 끌어서 배정: 마우스는 줄 전체, 터치는 손잡이(⠿)만 잡음 (목록 위에서도 스크롤되도록) */
+  function move(id, slot) {
+    var x = list('people').filter(function (p) { return p.id === id; })[0];
+    if (!x || slotOf(x) === slot) return Promise.resolve();
+    return write(function () { return C.db.set(ROOT + '/people/' + id, { name: x.name, slot: slot }); }).catch(fail);
+  }
+  function dropAt(x, y) { var el = document.elementFromPoint(x, y); return el && el.closest('[data-drop]'); }
+  function follow() {
+    drag.ghost.style.transform = 'translate(' + (drag.x + 12) + 'px,' + (drag.y - 24) + 'px)';
+    var over = dropAt(drag.x, drag.y);
+    $$('.sh-col').forEach(function (c) { c.classList.toggle('over', c === over); });
+  }
+  function autoScroll() {
+    if (!drag || !drag.ghost) return;
+    var edge = 70, dy = drag.y < edge ? -10 : drag.y > window.innerHeight - edge ? 10 : 0;
+    if (dy) { window.scrollBy(0, dy); follow(); }
+    requestAnimationFrame(autoScroll);
+  }
+  function endDrag(drop) {
+    var d = drag;
+    drag = null;
+    if (!d || !d.ghost) return;
+    var over = drop && dropAt(d.x, d.y);
+    d.ghost.remove();
+    d.li.classList.remove('dragging');
+    document.body.classList.remove('sh-dragging');
+    $$('.sh-col').forEach(function (c) { c.classList.remove('over'); });
+    if (d.stale) render();
+    if (over) move(d.id, Number(over.dataset.drop));
+  }
+  function onMove(e) {
+    if (!drag || e.pointerId !== drag.pid) return;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (!drag.ghost) {
+      if (Math.abs(drag.x - drag.x0) + Math.abs(drag.y - drag.y0) < 6) return;
+      drag.ghost = document.createElement('div');
+      drag.ghost.className = 'sh-ghost';
+      drag.ghost.textContent = $('.nm', drag.li).textContent;
+      document.body.appendChild(drag.ghost);
+      drag.li.classList.add('dragging');
+      document.body.classList.add('sh-dragging');
+      requestAnimationFrame(autoScroll);
+    }
+    follow();
+  }
+  function onUp(e) { if (drag && e.pointerId === drag.pid) { drag.x = e.clientX; drag.y = e.clientY; endDrag(true); } }
+  function onCancel(e) { if (drag && e.pointerId === drag.pid) endDrag(false); }
+  function onEsc(e) { if (e.key === 'Escape') endDrag(false); }
+  $('.sh-cols').addEventListener('pointerdown', function (e) {
+    var li = e.target.closest('li[data-id]');
+    if (!li || drag || e.button !== 0 || e.target.closest('.sh-x')) return;
+    if (e.pointerType !== 'mouse' && !e.target.closest('.sh-grip')) return;
+    drag = { id: li.dataset.id, li: li, pid: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, ghost: null };
+  });
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onCancel);
+  document.addEventListener('keydown', onEsc);
+  later(function () {
+    endDrag(false);
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+    document.removeEventListener('pointercancel', onCancel);
+    document.removeEventListener('keydown', onEsc);
+  });
+  $('.sh-cols').addEventListener('keydown', function (e) {
+    var grip = e.target.closest('.sh-grip');
+    if (!grip || !/^[012]$/.test(e.key)) return;
+    e.preventDefault();
+    var id = grip.closest('li').dataset.id;
+    move(id, Number(e.key)).then(function () { var li = $$('.sh-cols li[data-id]').filter(function (l) { return l.dataset.id === id; })[0]; if (li) $('.sh-grip', li).focus(); });
+  });
 
   function setEditing(c) {
     editing = c ? c.id : null;
@@ -980,7 +1139,7 @@ function renderShift() {
   });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var slot = Number(form.slot.value), seen = {}, add = [], dup = [], bad = '';
+    var seen = {}, add = [], dup = [], bad = '';
     list('people').forEach(function (p) { seen[p.name] = true; });
     form.names.value.split(/[,\n，、]/).filter(function (x) { return x.trim(); }).forEach(function (raw) {
       var v = C.validateName(raw);
@@ -992,7 +1151,7 @@ function renderShift() {
     if (!add.length) { toast(dup.length ? '이미 있는 이름이에요: ' + dup.join(', ') + '. 동명이인은 "김하늘B"처럼 구분하세요.' : '이름을 입력하세요.', 'err', 4500); return; }
     var btn = $('[type=submit]', form);
     btn.disabled = true;
-    write(function () { return Promise.all(add.map(function (n) { return C.db.push(ROOT + '/people', { name: n, slot: slot }); })); })
+    write(function () { return Promise.all(add.map(function (n) { return C.db.push(ROOT + '/people', { name: n, slot: 0 }); })); })
       .then(function () {
         form.names.value = ''; form.names.focus();
         toast(add.length + '명을 추가했어요.' + (dup.length ? ' 이미 있어서 뺀 이름: ' + dup.join(', ') : ''));
@@ -1004,17 +1163,13 @@ function renderShift() {
     write(function () { return C.db.set(ROOT + '/times/t' + box.dataset.slot + '/' + e.target.name, e.target.value || null); }).catch(fail);
   });
   root.addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-move],button[data-act]');
-    if (!b) return;
+    var b = e.target.closest('button[data-act]');
+    if (!b || b.dataset.act === 'image') return;
     if (b.dataset.act === 'c-cancel') { setEditing(null); return; }
     var id = b.closest('li').dataset.id, act = b.dataset.act;
     var x = list(act === 'c-edit' || act === 'c-del' ? 'contacts' : 'people').filter(function (r) { return r.id === id; })[0];
     if (!x) return;
     if (act === 'c-edit') { setEditing(x); return; }
-    if (b.dataset.move) {
-      write(function () { return C.db.set(ROOT + '/people/' + id, { name: x.name, slot: Number(b.dataset.move) }); }).catch(fail);
-      return;
-    }
     modal({ title: x.name + ' 삭제할까요?', body: act === 'c-del' ? '이름과 연락처를 지워요.' : '운영 인원에서 지워요.', confirm: '삭제', danger: true }).then(function (ok) {
       if (!ok) return;
       return write(function () { return C.db.remove(ROOT + (act === 'c-del' ? '/contacts/' : '/people/') + id); }).then(function () {
