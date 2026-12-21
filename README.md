@@ -312,4 +312,11 @@ players/{학번}     { at: 입장 시각, by: 기기, name: 이름 }   ← 이�
 scores/{게임}/{학번} { score, at, by, status?: "playing" }
 log/{자동 키}      활동 기록
 ```
+
+## 라이선스
+
+이 프로젝트는 [MIT 라이선스](LICENSE)를 따릅니다. Copyright (c) 2026 사곡고등학교 CARD (안제욱)
+
+단, `vendor/`의 Firebase JavaScript SDK는 Google의 저작물이며 [Apache License 2.0](vendor/LICENSE)을 따릅니다.
+
 # festa2026_core
