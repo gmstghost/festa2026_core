@@ -273,6 +273,22 @@ textarea.in{height:auto;min-height:220px;padding:10px 12px;font-family:var(--bod
   .adm-brand{display:none}
 }
 
+/* 운영 시간표 (#/shift) */
+.sh{max-width:1080px;margin:0 auto;padding:14px 20px 60px}
+.sh h1{font-family:var(--display);font-weight:400;font-size:40px;line-height:1.1;margin:16px 0 18px}
+.sh h2{font-size:19px;margin:0 0 10px}
+.sh .toolbar{margin:0}
+.sh-sec{margin-top:16px}
+.sh-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.sh-colhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.sh-time{display:flex;align-items:center;gap:8px;min-height:40px;margin-bottom:10px;font-weight:700}
+.sh-list{list-style:none;margin:0;padding:0}
+.sh-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line-2)}
+.sh-list .nm{flex:1;min-width:90px;font-weight:700;font-size:17px}
+.sh-list .empty{color:var(--muted)}
+.sh-list .tel{color:var(--cobalt);font-weight:700;font-size:17px;padding:6px 8px}
+@media (max-width:700px){.sh-cols{grid-template-columns:1fr}.sh .toolbar .in{flex:1 1 100%}}
+
 /* 전광판 ------------------------------------------------------------- */
 .board{height:100vh;display:grid;grid-template-rows:auto 1fr;gap:2.6vh;padding:3.4vh 3vw 3vh;overflow:hidden}
 .bd-head{display:flex;align-items:flex-end;justify-content:space-between;gap:3vw}
@@ -513,6 +529,7 @@ function route() {
   if (view === 'admin') return viewAdmin(arg || 'dash');
   if (view === 'board') return viewBoard();
   if (view === 'games') return viewGameBoard();
+  if (view === 'shift') return viewShift();
   currentView = 'home';
   return viewHome();
 }
@@ -536,6 +553,7 @@ function viewHome() {
         tile('booth', '부스', '점수 입력', (manual.length ? esc(joinKo(manual)) + ' 부스에서' : '부스에서') + ' 관리자가 점수를 입력해요.') +
         tile('board', '무대', '전광판', '실시간 순위를 TV나 프로젝터에 크게 띄워요.') +
         tile('games', '무대', '게임별 전광판', '게임마다 순위를 따로 보여줘요. 두 번째 모니터에 띄워요.') +
+        tile('shift', '운영', '운영 시간표', '1타임, 2타임 운영 인원과 AS 담당자 연락처를 봐요.') +
         tile('admin', '본부', '관리자', '현황, 순위, 점수 수정, 설정, 백업을 관리해요.') +
       '</nav>' +
       (C.mode === 'demo' ? '<p class="notice">데모 모드예요. 이 브라우저 안에만 저장되고 다른 기기와 공유되지 않아요. 축제 때는 config.js에 Firebase 설정을 넣으세요.</p>' : '') +
@@ -867,6 +885,144 @@ function renderBooth(g) {
   var tick = setInterval(renderRecent, 30000);
   later(function () { clearInterval(tick); });
   render(); renderRecent();
+}
+
+/* ===== 운영 시간표 ====================================================
+   settings/shift 에 저장: people/{id} {name, slot(0=미배정,1,2)}, times/t1·t2 {start,end}, contacts/{id} {name, phone}
+   보기는 부스 관리자 비밀번호, 고치기는 관리자 계정만 (settings 보안 규칙을 그대로 씀) */
+function viewShift() {
+  setTheme('paper', 'shift');
+  var seq = routeSeq;
+  app.innerHTML = '<div class="center"><p class="hint">비밀번호 확인 중…</p></div>';
+  requireStaff().then(function (ok) {
+    if (seq !== routeSeq) return;
+    if (!ok) { go('#/'); return; }
+    renderShift();
+  });
+}
+function renderShift() {
+  var ROOT = 'settings/shift', canEdit = C.isAdmin, editing = null;
+  function col(n) {
+    return '<section class="panel"><div class="sh-colhead"><h2>' + n + '타임</h2><span class="hint num" id="sh-n' + n + '"></span></div>' +
+      '<div class="sh-time num" data-slot="' + n + '">' + (canEdit
+        ? '<input class="in" type="time" name="start" aria-label="' + n + '타임 시작 시각"> ~ <input class="in" type="time" name="end" aria-label="' + n + '타임 끝 시각">'
+        : '') + '</div><ul class="sh-list" id="sh-l' + n + '"></ul></section>';
+  }
+  app.innerHTML =
+    '<div class="sh">' +
+      '<header class="topbar"><a class="back" href="#/">‹ 처음</a><span class="conn"></span></header>' +
+      '<h1>운영 시간표</h1>' +
+      '<section class="panel"><h2>프로그램 총괄 · AS 담당자</h2><ul class="sh-list" id="sh-contacts"></ul>' +
+        (canEdit ? '<form class="toolbar" id="sh-cform" autocomplete="off" novalidate style="margin-top:10px"><input class="in" name="name" maxlength="20" placeholder="이름" aria-label="담당자 이름"><input class="in" name="phone" type="tel" maxlength="20" placeholder="010-0000-0000" aria-label="담당자 연락처"><button class="btn primary" type="submit">담당자 추가</button><button class="btn ghost" type="button" data-act="c-cancel" hidden>취소</button></form>' : '') +
+      '</section>' +
+      (canEdit
+        ? '<section class="panel sh-sec"><h2>운영 인원 추가</h2><form class="toolbar" id="sh-form" autocomplete="off" novalidate><input class="in" name="names" style="flex:1 1 240px" placeholder="이름 (여러 명은 쉼표로 구분)" aria-label="운영 인원 이름"><select class="in" name="slot" aria-label="넣을 타임"><option value="0">나중에 배정</option><option value="1">1타임</option><option value="2">2타임</option></select><button class="btn primary" type="submit">추가</button></form></section>'
+        : '<p class="hint sh-sec">시간표는 관리자 계정으로 로그인한 기기에서 고칠 수 있어요.</p>') +
+      '<section class="panel sh-sec" id="sh-pool" hidden><div class="sh-colhead"><h2>아직 배정 안 됨</h2><span class="hint num" id="sh-n0"></span></div><ul class="sh-list" id="sh-l0"></ul></section>' +
+      '<div class="sh-cols">' + col(1) + col(2) + '</div>' +
+    '</div>';
+  mountConn();
+  var root = $('.sh'), cform = $('#sh-cform'), form = $('#sh-form');
+
+  function data() { return C.settings.shift || {}; }
+  function list(kind) {
+    var m = data()[kind] || {};
+    return Object.keys(m).sort().map(function (id) { return Object.assign({ id: id }, m[id]); });
+  }
+  function slotOf(p) { return p.slot === 1 || p.slot === 2 ? p.slot : 0; }
+  function fail(e) { toast(C.friendlyError(e), 'err', 5000); }
+  /* 연결을 확인하고 저장. 끊겨 있으면 저장하지 않고 알려줌 */
+  function write(fn) { return Promise.resolve().then(function () { C.requireOnline(); return fn(); }); }
+
+  function render() {
+    var people = list('people'), times = data().times || {};
+    [0, 1, 2].forEach(function (n) {
+      var rows = people.filter(function (p) { return slotOf(p) === n; });
+      $('#sh-n' + n).textContent = rows.length + '명';
+      $('#sh-l' + n).innerHTML = rows.map(function (p) {
+        return '<li data-id="' + esc(p.id) + '"><span class="nm">' + esc(p.name) + '</span>' + (canEdit
+          ? [1, 2, 0].filter(function (t) { return t !== n; }).map(function (t) { return '<button type="button" class="btn small' + (t ? ' primary' : ' ghost') + '" data-move="' + t + '">' + (t ? t + '타임으로' : '배정 취소') + '</button>'; }).join('') +
+            '<button type="button" class="btn small ghost" data-act="p-del" aria-label="' + esc(p.name) + ' 삭제">삭제</button>'
+          : '') + '</li>';
+      }).join('') || '<li class="empty">아직 배정된 사람이 없어요.</li>';
+      if (!n) { $('#sh-pool').hidden = !rows.length; return; }
+      var t = times['t' + n] || {}, box = $('.sh-time[data-slot="' + n + '"]');
+      if (canEdit) $$('input', box).forEach(function (i) { if (i !== document.activeElement) i.value = t[i.name] || ''; });
+      else box.textContent = t.start || t.end ? (t.start || '') + ' ~ ' + (t.end || '') : '시간 미정';
+    });
+    $('#sh-contacts').innerHTML = list('contacts').map(function (c) {
+      return '<li data-id="' + esc(c.id) + '"><span class="nm">' + esc(c.name) + '</span><a class="tel num" href="tel:' + esc(String(c.phone).replace(/[^0-9+]/g, '')) + '">' + esc(c.phone) + '</a>' +
+        (canEdit ? '<button type="button" class="btn small ghost" data-act="c-edit">수정</button><button type="button" class="btn small ghost" data-act="c-del" aria-label="' + esc(c.name) + ' 삭제">삭제</button>' : '') + '</li>';
+    }).join('') || '<li class="empty">아직 등록된 담당자가 없어요.</li>';
+  }
+  later(C.onSettings(render));
+  render();
+  if (!canEdit) return;
+
+  function setEditing(c) {
+    editing = c ? c.id : null;
+    cform.name.value = c ? c.name : '';
+    cform.phone.value = c ? c.phone : '';
+    $('[type=submit]', cform).textContent = c ? '수정 저장' : '담당자 추가';
+    $('[data-act=c-cancel]', cform).hidden = !c;
+    if (c) cform.name.focus();
+  }
+  cform.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var vn = C.validateName(cform.name.value), phone = cform.phone.value.trim(), digits = phone.replace(/[^0-9]/g, '');
+    if (!vn.ok) { toast(vn.msg, 'err'); cform.name.focus(); return; }
+    if (!/^[0-9+() -]+$/.test(phone) || digits.length < 3) { toast('연락처를 숫자로 입력하세요.', 'err'); cform.phone.focus(); return; }
+    if (/^010[0-9]{8}$/.test(phone)) phone = phone.replace(/^(\d{3})(\d{4})(\d{4})$/, '$1-$2-$3');
+    var rec = { name: vn.name, phone: phone }, id = editing, btn = $('[type=submit]', cform);
+    btn.disabled = true;
+    write(function () { return id ? C.db.set(ROOT + '/contacts/' + id, rec) : C.db.push(ROOT + '/contacts', rec); })
+      .then(function () { setEditing(null); toast('담당자를 저장했어요.'); }).catch(fail).then(function () { btn.disabled = false; });
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var slot = Number(form.slot.value), seen = {}, add = [], dup = [], bad = '';
+    list('people').forEach(function (p) { seen[p.name] = true; });
+    form.names.value.split(/[,\n，、]/).filter(function (x) { return x.trim(); }).forEach(function (raw) {
+      var v = C.validateName(raw);
+      if (!v.ok) { bad = bad || v.msg; return; }
+      if (seen[v.name]) { dup.push(v.name); return; }
+      seen[v.name] = true; add.push(v.name);
+    });
+    if (bad) { toast(bad, 'err'); return; }
+    if (!add.length) { toast(dup.length ? '이미 있는 이름이에요: ' + dup.join(', ') + '. 동명이인은 "김하늘B"처럼 구분하세요.' : '이름을 입력하세요.', 'err', 4500); return; }
+    var btn = $('[type=submit]', form);
+    btn.disabled = true;
+    write(function () { return Promise.all(add.map(function (n) { return C.db.push(ROOT + '/people', { name: n, slot: slot }); })); })
+      .then(function () {
+        form.names.value = ''; form.names.focus();
+        toast(add.length + '명을 추가했어요.' + (dup.length ? ' 이미 있어서 뺀 이름: ' + dup.join(', ') : ''));
+      }).catch(fail).then(function () { btn.disabled = false; });
+  });
+  root.addEventListener('change', function (e) {
+    var box = e.target.closest('.sh-time');
+    if (!box) return;
+    write(function () { return C.db.set(ROOT + '/times/t' + box.dataset.slot + '/' + e.target.name, e.target.value || null); }).catch(fail);
+  });
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-move],button[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'c-cancel') { setEditing(null); return; }
+    var id = b.closest('li').dataset.id, act = b.dataset.act;
+    var x = list(act === 'c-edit' || act === 'c-del' ? 'contacts' : 'people').filter(function (r) { return r.id === id; })[0];
+    if (!x) return;
+    if (act === 'c-edit') { setEditing(x); return; }
+    if (b.dataset.move) {
+      write(function () { return C.db.set(ROOT + '/people/' + id, { name: x.name, slot: Number(b.dataset.move) }); }).catch(fail);
+      return;
+    }
+    modal({ title: x.name + ' 삭제할까요?', body: act === 'c-del' ? '이름과 연락처를 지워요.' : '운영 인원에서 지워요.', confirm: '삭제', danger: true }).then(function (ok) {
+      if (!ok) return;
+      return write(function () { return C.db.remove(ROOT + (act === 'c-del' ? '/contacts/' : '/people/') + id); }).then(function () {
+        if (editing === id) setEditing(null);
+        toast('지웠어요.');
+      });
+    }).catch(fail);
+  });
 }
 
 /* ===== 관리자 ======================================================== */
