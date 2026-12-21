@@ -31,22 +31,22 @@ DB는 **Firebase Realtime Database 무료(Spark) 요금제**를 씁니다. 카�
 ### 남은 일
 - [ ] 레이저총 게임에 연동 코드 넣기 (`BoothSDK` 또는 `booth_db.py`)
 - [ ] 자세 따라하기, 탄막 피하기 게임에 연동 코드 넣기
-- [ ] **로그인 방식 보안 규칙 적용** (아래 '1-1. 로그인 계정과 보안 규칙'). 순서를 지켜야 기존 기기가 멈추지 않아요.
-  - [ ] 새 코드 배포 (GitHub push, 노트북 폴더 덮어쓰기. `vendor/firebase-auth-compat.js` 포함)
-  - [ ] Authentication → 이메일/비밀번호 로그인 켜기
-  - [ ] 계정 2개 만들기: `booth@card2026-festa.app`, `admin@card2026-festa.app`
-  - [ ] Realtime Database에 `admins/{관리자 UID}: true` (불리언) 추가
-  - [ ] 승인된 도메인에 `gmstghost.github.io` 있는지 확인
-  - [ ] 모든 기기·게임에서 로그인 확인 (부스 `booth`, 본부 `admin`, 파이썬 게임은 환경변수)
-  - [ ] 마지막에 규칙 탭에 `database.rules.json` 게시 → `…/roster.json`이 `Permission denied`인지 확인
+- [x] **로그인 방식 보안 규칙 적용** (아래 '1-1. 로그인 계정과 보안 규칙'). 순서를 지켜야 기존 기기가 멈추지 않아요.
+  - [x] 새 코드 배포 (GitHub push, 노트북 폴더 덮어쓰기. `vendor/firebase-auth-compat.js` 포함)
+  - [x] Authentication → 이메일/비밀번호 로그인 켜기
+  - [x] 계정 2개 만들기: `booth@card2026-festa.app`, `admin@card2026-festa.app`
+  - [x] Realtime Database에 `admins/{관리자 UID}: true` (불리언) 추가
+  - [x] 승인된 도메인에 `gmstghost.github.io` 있는지 확인
+  - [x] 모든 기기·게임에서 로그인 확인 (부스 `booth`, 본부 `admin`, 파이썬 게임은 환경변수)
+  - [x] 마지막에 규칙 탭에 `database.rules.json` 게시 → `…/roster.json`이 `Permission denied`인지 확인
 - [ ] **API 키 정리**: Google Cloud에 "Browser key"가 2개 있음 (12/19, 12/20 생성)
   - [ ] `config.js`의 `apiKey`와 앞부분을 비교해서 어느 키를 쓰는지 확인
   - [ ] 12/20 키가 다른 웹 게임 연결 때 생긴 것인지 확인 (프로젝트 설정 → 내 앱, 로그 탐색기 `CreateKey`)
   - [ ] 쓰지 않는 키는 삭제, 쓰는 키는 HTTP 리퍼러 + API 제한 걸기
   - [ ] 리퍼러 제한을 걸었다면 파이썬 게임에 `BOOTH_REFERER` 설정, `file://`로 여는 기기는 GitHub Pages 주소로 바꾸기
 - [ ] 이 프로젝트 DB를 쓰는 **다른 웹 게임**이 있으면, 규칙 게시 전에 로그인하도록 바꾸기 (`booth-sdk.js` 사용 또는 `booth` 계정 로그인 추가)
-- [ ] GitHub 비밀 정보 스캔 경고(#1, Firebase API 키) → 키 제한 후 **Close as "Won't fix"**
-- [ ] GitHub Pages로 올려서 휴대폰 접속 주소 만들기
+- [x] GitHub 비밀 정보 스캔 경고(#1, Firebase API 키) → 키 제한 후 **Close as "Won't fix"**
+- [x] GitHub Pages로 올려서 휴대폰 접속 주소 만들기
 - [x] 학번 규칙 결정: 5자리(예: `10305`), 학생 명단 사용 안 함
 - [ ] 관리자 → 설정: 비밀번호 2개 바꾸기(처음 값 `0000`), 가위바위보 최대 점수
 - [ ] 실제 DB로 테스트한 뒤 관리자 → 데이터 → **전체 초기화**로 테스트 데이터 지우기
