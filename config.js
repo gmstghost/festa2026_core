@@ -35,9 +35,9 @@ window.BOOTH_CONFIG = {
      순서대로 화면에 표시됩니다. 총점 = 모든 게임 점수의 합.
   */
   games: [
-    { id: "laser",   name: "레이저총",      input: "auto"   },
-    { id: "pose",    name: "자세 따라하기", input: "auto"   },
-    { id: "oddeven", name: "홀짝",          input: "auto"   },
-    { id: "bullet",  name: "탄막 피하기",   input: "auto"   }
+    { id: "bullet",  name: "탄막 피하기",   input: "auto", color: "#FF8A3D" },
+    { id: "oddeven", name: "홀짝",          input: "auto", color: "#4FC3FF" },
+    { id: "pose",    name: "자세 따라하기", input: "auto", color: "#2FD08A" },
+    { id: "laser",   name: "레이저총",      input: "auto", color: "#FF5C8A" }
   ]
 };

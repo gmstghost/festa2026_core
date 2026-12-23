@@ -27,10 +27,10 @@
   /* ------------------------------------------------------------------ */
   var GAME_COLORS = ['#FF5C8A', '#2FD08A', '#4FC3FF', '#FF8A3D', '#FFD83A', '#B58CFF', '#7BE0E0', '#F2A7FF'];
   var DEFAULT_GAMES = [
-    { id: 'laser', name: '레이저총', input: 'auto' },
-    { id: 'pose', name: '자세 따라하기', input: 'auto' },
-    { id: 'oddeven', name: '홀짝', input: 'auto' },
-    { id: 'bullet', name: '탄막 피하기', input: 'auto' }
+    { id: 'bullet', name: '탄막 피하기', input: 'auto', color: '#FF8A3D' },
+    { id: 'oddeven', name: '홀짝', input: 'auto', color: '#4FC3FF' },
+    { id: 'pose', name: '자세 따라하기', input: 'auto', color: '#2FD08A' },
+    { id: 'laser', name: '레이저총', input: 'auto', color: '#FF5C8A' }
   ];
   var GAMES = (CFG.games && CFG.games.length ? CFG.games : DEFAULT_GAMES).map(function (g, i) {
     return {
@@ -687,7 +687,8 @@
         if (at !== bt) return at - bt;
         return a.sid < b.sid ? -1 : a.sid > b.sid ? 1 : 0;
       });
-      rows.forEach(function (r, i) { r.rank = i + 1; });
+      /* 동점이면 같은 순위 (1, 1, 3 ...) */
+      rows.forEach(function (r, i) { r.rank = i > 0 && r.total === rows[i - 1].total ? rows[i - 1].rank : i + 1; });
       return rows;
     }
   };

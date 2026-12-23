@@ -22,6 +22,10 @@ function viewGameBoard() {
       if (b.score !== a.score) return b.score - a.score;
       if (a.at !== b.at) return a.at - b.at;
       return a.sid < b.sid ? -1 : 1;
+    }).map(function (r, i, rows) {
+      /* 동점이면 같은 순위 (1, 1, 3 ...) */
+      r.rank = i > 0 && r.score === rows[i - 1].score ? rows[i - 1].rank : i + 1;
+      return r;
     });
   }
   var render = throttle(function () {
@@ -35,7 +39,7 @@ function viewGameBoard() {
       return '<section class="gb-col" style="--c:' + g.color + '"><header><h2>' + esc(g.name) + '</h2><span class="gb-count num">' + fmtNum(rows.length) + '명 완료</span></header>' +
         '<ol class="gb-rows" aria-label="' + esc(g.name) + ' 상위 ' + TOP + '명">' + (rows.length ? rows.slice(0, TOP).map(function (r, i) {
           var bump = prev && prev[g.id + '/' + r.sid] !== r.score;
-          return '<li class="gb-row' + (i === 0 ? ' first' : '') + (i < 3 ? ' top' : '') + (bump ? ' bump' : '') + '"><span class="gb-rank num">' + (i + 1) + '</span>' +
+          return '<li class="gb-row' + (r.rank === 1 ? ' first' : '') + (r.rank <= 3 ? ' top' : '') + (bump ? ' bump' : '') + '"><span class="gb-rank num">' + r.rank + '</span>' +
             '<span class="gb-who">' + (r.name ? '<span class="gb-name">' + esc(r.name) + '</span><span class="gb-sid num">' + esc(r.sid) + '</span>' : '<span class="gb-name num">' + esc(r.sid) + '</span>') + '</span>' +
             '<span class="gb-score num">' + fmtNum(r.score) + '</span></li>';
         }).join('') : '<li class="gb-empty">아직 기록이 없어요</li>') + '</ol></section>';

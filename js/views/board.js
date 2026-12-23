@@ -26,7 +26,7 @@ function viewBoard() {
     $('#bd-rows').innerHTML = top.length ? top.map(function (r, i) {
       var bump = prev[r.sid] !== undefined && prev[r.sid] !== r.total;
       var name = r.name;
-      return '<li class="bd-row' + (i === 0 ? ' first' : '') + (i < 3 ? ' top' : '') + (bump ? ' bump' : '') + '"><span class="bd-rank num">' + r.rank + '</span>' +
+      return '<li class="bd-row' + (r.rank === 1 ? ' first' : '') + (r.rank <= 3 ? ' top' : '') + (bump ? ' bump' : '') + '"><span class="bd-rank num">' + r.rank + '</span>' +
         '<span class="bd-who">' + (name ? '<span class="bd-name">' + esc(name) + '</span><span class="bd-sid num">' + esc(r.sid) + '</span>' : '<span class="bd-name num">' + esc(r.sid) + '</span>') + '</span>' +
         '<span class="bd-dots" aria-label="' + r.played + '개 게임 완료">' + GAMES.map(function (g) { var x = r.scores[g.id]; return '<i class="bd-dot' + (x && x.status !== 'playing' ? ' on' : '') + '" style="--c:' + g.color + '"></i>'; }).join('') + '</span>' +
         '<span class="bd-total num">' + fmtNum(r.total) + '</span></li>';
