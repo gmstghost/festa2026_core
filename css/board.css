@@ -25,12 +25,15 @@
 .bd-empty{grid-row:1 / span 4;display:flex;align-items:center;justify-content:center;font-size:3.4vh;font-weight:700;opacity:.8;border:.4vh dashed rgba(255,255,255,.3);border-radius:2vh}
 .bd-side{background:var(--cobalt-2);border-radius:2vh;padding:2.6vh 2.6vh;display:flex;flex-direction:column;min-height:0}
 .bd-side h2{font-size:2.6vh;margin:0 0 1.6vh}
-.bd-best{list-style:none;margin:0;padding:0;display:grid;gap:1.4vh;flex:1;align-content:start}
-.bd-best li{border-left:1vh solid var(--c);padding:.4vh 0 .4vh 1.8vh}
-.bd-best .gn{font-size:2.2vh;font-weight:700;opacity:.85}
-.bd-best .bs{display:flex;align-items:baseline;gap:1.2vh;white-space:nowrap;overflow:hidden}
-.bd-best .bs strong{font-family:var(--display);font-weight:400;font-size:4.4vh;line-height:1.1}
-.bd-best .bs span{font-size:2.2vh;font-weight:600;opacity:.8;overflow:hidden;text-overflow:ellipsis}
+.bd-prize{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1.4vh;flex:1;min-height:0;overflow:hidden}
+.bd-prize li{border-left:1vh solid var(--c);padding:.2vh 0 .2vh 1.6vh;min-height:0}
+.pz-head{display:flex;align-items:baseline;gap:1vh;white-space:nowrap;margin-bottom:.7vh}
+.pz-name{font-family:var(--display);font-size:3.4vh;line-height:1.1;color:var(--c)}
+.pz-count{margin-left:auto;font-size:2.2vh;font-weight:800}
+.pz-who{display:flex;flex-wrap:wrap;gap:.6vh}
+.pz-chip{display:inline-flex;align-items:baseline;gap:.6vh;max-width:100%;background:rgba(255,255,255,.1);border-radius:99px;padding:.3vh 1.2vh;font-size:2vh;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pz-chip b{font-size:1.7vh;color:var(--c)}
+.pz-more,.pz-none{font-size:1.9vh;font-weight:700;opacity:.7;padding:.3vh .4vh}
 .bd-exit{position:fixed;right:10px;bottom:6px;font-size:12px;opacity:.25;text-decoration:none}
 /* 게임별 전광판 (#/games) */
 .gboard{height:100vh;display:grid;grid-template-rows:auto 1fr;gap:2.6vh;padding:3.4vh 2vw 3vh;overflow:hidden}
@@ -66,9 +69,14 @@
 .cele-score{font-family:var(--display);font-size:16vh;line-height:1;color:var(--ticket);margin-top:1vh}
 .cele-score small{font-size:.4em;margin-left:.6vh}
 .cele-sub{font-size:3.2vh;font-weight:700;opacity:.9;margin-top:1.2vh}
+/* 상품 등급 달성 */
+.cele-prize{background:linear-gradient(160deg,var(--cobalt,#1d3fd1),#0d1a5c);border-width:1.4vh;box-shadow:0 0 0 100vmax rgba(0,0,0,.55),0 0 8vh var(--c)}
+.cele-prize .cele-score{color:var(--c);font-size:18vh}
 @media (prefers-reduced-motion:no-preference){
   .cele-card{animation:cele-in .6s cubic-bezier(.2,1.6,.4,1)}
   .cele-score{animation:cele-pop .9s .25s ease-out both}
+  .cele-prize{animation:cele-in .6s cubic-bezier(.2,1.6,.4,1),cele-glow 1.2s .6s ease-in-out infinite alternate}
+  @keyframes cele-glow{0%{box-shadow:0 0 0 100vmax rgba(0,0,0,.55),0 0 4vh var(--c)}100%{box-shadow:0 0 0 100vmax rgba(0,0,0,.55),0 0 14vh var(--c)}}
   @keyframes cele-in{0%{transform:scale(.4) rotate(-6deg);opacity:0}100%{transform:none;opacity:1}}
   @keyframes cele-pop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:none}}
 }

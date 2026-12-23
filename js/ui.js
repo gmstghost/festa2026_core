@@ -151,13 +151,15 @@ function celebrator() {
     var it = queue.shift();
     if (!it) { busy = false; wrap.innerHTML = ''; return; }
     busy = true;
-    wrap.innerHTML = '<div class="cele-card" style="--c:' + esc(it.color || '#FFD83A') + '">' +
+    wrap.innerHTML = '<div class="cele-card' + (it.prize ? ' cele-prize' : '') + '" style="--c:' + esc(it.color || '#FFD83A') + '">' +
       '<div class="cele-game">' + esc(it.game || '') + '</div>' +
       '<div class="cele-who">' + esc(it.name || it.sid) + (it.name ? '<span class="num">' + esc(it.sid) + '</span>' : '') + '</div>' +
-      '<div class="cele-score num">+' + App.fmtNum(it.score) + '<small>점</small></div>' +
+      (it.prize ? '<div class="cele-score">' + esc(it.title || '') + '<small>등급</small></div>'
+        : '<div class="cele-score num">+' + App.fmtNum(it.score) + '<small>점</small></div>') +
       (it.sub ? '<div class="cele-sub">' + esc(it.sub) + '</div>' : '') + '</div>';
     burst(it.color);
-    timer = setTimeout(next, queue.length ? 1800 : 3000);
+    if (it.prize) setTimeout(function () { if (alive) burst(it.color); }, 600); // 등급 달성은 꽃가루 두 번
+    timer = setTimeout(next, it.prize ? 4200 : queue.length ? 1800 : 3000);
   }
   later(function () {
     alive = false; clearTimeout(timer); if (raf) cancelAnimationFrame(raf);
@@ -166,7 +168,11 @@ function celebrator() {
   return {
     push: function (it) {
       queue.push(it);
-      if (queue.length > 5) queue.splice(0, queue.length - 5); // 한꺼번에 몰리면 최근 5건만
+      if (queue.length > 5) {
+        /* 한꺼번에 몰리면 최근 5건만. 상품 등급 달성 알림은 남겨 둠 */
+        var drop = queue.length - 5;
+        queue = queue.filter(function (q) { if (drop > 0 && !q.prize) { drop--; return false; } return true; });
+      }
       if (!busy) next();
     }
   };

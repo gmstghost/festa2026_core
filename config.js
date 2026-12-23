@@ -39,5 +39,18 @@ window.BOOTH_CONFIG = {
     { id: "oddeven", name: "홀짝",          input: "auto", color: "#4FC3FF" },
     { id: "pose",    name: "자세 따라하기", input: "auto", color: "#2FD08A" },
     { id: "laser",   name: "레이저총",      input: "auto", color: "#FF5C8A" }
+  ],
+
+  /* 3) 상품 등급 (총점 기준)
+     - min   : 이 점수 이상이면 해당 등급 (가장 높은 등급 하나만 적용)
+     4개 게임을 모두 끝낸 학생만 총점으로 등급을 매겨 총점 전광판 오른쪽에 표시하고,
+     마지막 게임을 끝내는 순간 한 번 전광판에 축하 효과가 나옵니다.
+  */
+  prizes: [
+    { name: "최고",   min: 270, color: "#FFD83A" },
+    { name: "상",     min: 250, color: "#FF5C8A" },
+    { name: "중",     min: 210, color: "#2FD08A" },
+    { name: "하",     min: 170, color: "#4FC3FF" },
+    { name: "참가상", min: 100, color: "#B8C2FF" }
   ]
 };
