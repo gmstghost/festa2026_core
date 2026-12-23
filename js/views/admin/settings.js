@@ -42,8 +42,8 @@ App.adminTabs.settings = function (ctx) {
       if (f.useRoster.checked && !Object.keys(C.roster || {}).length) { toast('명단이 비어 있어요. 아래에 명단을 먼저 저장하세요.', 'err'); return; }
       var maxScore = {};
       GAMES.forEach(function (g) { var v = Number(f['max_' + g.id].value); if (v > 0) maxScore[g.id] = Math.round(v); });
-      C.saveSettings({ title: f.title.value.trim() || 'CARD', idMin: idMin, idMax: idMax, requireEntry: f.requireEntry.checked, useRoster: f.useRoster.checked, maxScore: maxScore })
-        .then(function () { toast('설정을 저장했어요.'); $('.adm-brand').textContent = (f.title.value.trim() || 'CARD') + ' 관리자'; })
+      C.saveSettings({ title: f.title.value.trim() || '도전! 사곡 오락실', idMin: idMin, idMax: idMax, requireEntry: f.requireEntry.checked, useRoster: f.useRoster.checked, maxScore: maxScore })
+        .then(function () { toast('설정을 저장했어요.'); $('.adm-brand').textContent = (f.title.value.trim() || '도전! 사곡 오락실') + ' 관리자'; })
         .catch(function (er) { toast(C.friendlyError(er), 'err'); });
     });
     $('#roster-form').addEventListener('submit', function (e) {
