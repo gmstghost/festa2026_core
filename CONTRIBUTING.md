@@ -16,7 +16,7 @@
 
 | 규칙 | 내용 |
 |---|---|
-| 게임 id | `config.js`의 `games`에 있는 id만 사용 (`laser`, `pose`, `oddeven`, `bullet`, `rps`) |
+| 게임 id | `config.js`의 `games`에 있는 id만 사용 (`laser`, `pose`, `oddeven`, `bullet`) |
 | 로그인 | DB는 로그인한 계정만 읽고 쓸 수 있음. 게임 기기는 **부스 계정**을 씀 (계정 정보는 운영 담당에게 받기, 저장소에 올리지 않기) |
 | 학번 | 숫자만, 기본 5자리 (예: `10305`). 자릿수는 DB `settings/idMin`, `settings/idMax`를 따름 |
 | 입장 확인 | `settings/requireEntry`가 `true`(기본)면 `players/{학번}`이 있는 학생만 참여 가능 |

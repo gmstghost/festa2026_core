@@ -38,7 +38,6 @@ window.BOOTH_CONFIG = {
     { id: "laser",   name: "레이저총",      input: "auto"   },
     { id: "pose",    name: "자세 따라하기", input: "auto"   },
     { id: "oddeven", name: "홀짝",          input: "auto"   },
-    { id: "bullet",  name: "탄막 피하기",   input: "auto"   },
-    { id: "rps",     name: "가위바위보",    input: "manual" }
+    { id: "bullet",  name: "탄막 피하기",   input: "auto"   }
   ]
 };
