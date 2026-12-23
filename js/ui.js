@@ -82,7 +82,100 @@ function keyFromEvent(e) {
   return null;
 }
 
+/* 축하 효과: 전광판에서 새 점수가 들어오면 이름 배너 + 꽃가루 */
+/* 완료된 점수 중 새로 생기거나 바뀐 것만 골라냄. snap 이 null 이면 (첫 로딩) 기준만 잡음 */
+function scoreSnap(scores) {
+  var out = {};
+  Object.keys(scores || {}).forEach(function (gid) {
+    var gs = scores[gid] || {};
+    Object.keys(gs).forEach(function (sid) {
+      var x = gs[sid];
+      if (x && x.status !== 'playing') out[gid + '/' + sid] = Number(x.score) || 0;
+    });
+  });
+  return out;
+}
+function scoreChanges(snap, next) {
+  if (!snap) return [];
+  return Object.keys(next).filter(function (k) { return snap[k] !== next[k]; }).map(function (k) {
+    var i = k.indexOf('/');
+    return { gid: k.slice(0, i), sid: k.slice(i + 1), score: next[k] };
+  });
+}
+
+var CONFETTI = ['#FFD83A', '#FF5C8A', '#2FD08A', '#FFFFFF', '#6FA8FF'];
+function celebrator() {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var queue = [], busy = false, timer = null, raf = 0, parts = [], cv = null, ctx = null, alive = true;
+  var wrap = document.createElement('div');
+  wrap.className = 'cele';
+  wrap.setAttribute('aria-live', 'polite');
+  document.body.appendChild(wrap);
+  if (!reduce) {
+    cv = document.createElement('canvas');
+    cv.className = 'cele-cv';
+    cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    ctx = cv.getContext('2d');
+  }
+  function burst(color) {
+    if (!ctx) return;
+    var w = cv.width = innerWidth, h = cv.height = innerHeight;
+    var cols = CONFETTI.concat(color ? [color, color] : []);
+    for (var side = 0; side < 2; side++) {
+      for (var i = 0; i < 90; i++) {
+        var a = (side ? -1 : 1) * (0.35 + Math.random() * 0.75), sp = h * (0.018 + Math.random() * 0.02);
+        parts.push({ x: side ? w + 10 : -10, y: h * 0.85, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp * 1.15,
+          s: h * (0.008 + Math.random() * 0.008), r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4,
+          c: cols[(Math.random() * cols.length) | 0], life: 0 });
+      }
+    }
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  function tick() {
+    var h = cv.height, g = h * 0.0006;
+    ctx.clearRect(0, 0, cv.width, h);
+    parts = parts.filter(function (p) {
+      p.vy += g; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.life++;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.globalAlpha = Math.max(0, 1 - p.life / 200);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2 * (1 + Math.abs(Math.sin(p.life / 6))));
+      ctx.restore();
+      return p.y < h + 40 && p.life < 200;
+    });
+    raf = parts.length && alive ? requestAnimationFrame(tick) : 0;
+    if (!raf) ctx.clearRect(0, 0, cv.width, h);
+  }
+  function next() {
+    if (!alive) return;
+    var it = queue.shift();
+    if (!it) { busy = false; wrap.innerHTML = ''; return; }
+    busy = true;
+    wrap.innerHTML = '<div class="cele-card" style="--c:' + esc(it.color || '#FFD83A') + '">' +
+      '<div class="cele-game">' + esc(it.game || '') + '</div>' +
+      '<div class="cele-who">' + esc(it.name || it.sid) + (it.name ? '<span class="num">' + esc(it.sid) + '</span>' : '') + '</div>' +
+      '<div class="cele-score num">+' + App.fmtNum(it.score) + '<small>점</small></div>' +
+      (it.sub ? '<div class="cele-sub">' + esc(it.sub) + '</div>' : '') + '</div>';
+    burst(it.color);
+    timer = setTimeout(next, queue.length ? 1800 : 3000);
+  }
+  later(function () {
+    alive = false; clearTimeout(timer); if (raf) cancelAnimationFrame(raf);
+    wrap.remove(); if (cv) cv.remove();
+  });
+  return {
+    push: function (it) {
+      queue.push(it);
+      if (queue.length > 5) queue.splice(0, queue.length - 5); // 한꺼번에 몰리면 최근 5건만
+      if (!busy) next();
+    }
+  };
+}
+
 App.toast = toast;
+App.celebrator = celebrator;
+App.scoreSnap = scoreSnap;
+App.scoreChanges = scoreChanges;
 App.modal = modal;
 App.modalOpen = modalOpen;
 App.mountConn = mountConn;

@@ -56,3 +56,19 @@
   .bd-row.bump,.gb-row.bump{animation:bump 1.4s ease-out}
   @keyframes bump{0%{box-shadow:0 0 0 .5vh var(--ticket)}100%{box-shadow:0 0 0 0 rgba(255,216,58,0)}}
 }
+/* 점수 축하 효과 */
+.cele{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:50}
+.cele-cv{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:51}
+.cele-card{min-width:52vh;max-width:80vw;text-align:center;background:var(--cobalt,#1d3fd1);color:#fff;border:1vh solid var(--c);border-radius:4vh;padding:4vh 6vh 4.4vh;box-shadow:0 0 0 100vmax rgba(0,0,0,.45),0 3vh 8vh rgba(0,0,0,.4)}
+.cele-game{display:inline-block;background:var(--c);color:var(--ink,#111);font-size:2.8vh;font-weight:800;padding:.6vh 2.2vh;border-radius:99px}
+.cele-who{font-size:6vh;font-weight:800;margin-top:2vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cele-who span{font-size:3vh;opacity:.75;margin-left:1.6vh}
+.cele-score{font-family:var(--display);font-size:16vh;line-height:1;color:var(--ticket);margin-top:1vh}
+.cele-score small{font-size:.4em;margin-left:.6vh}
+.cele-sub{font-size:3.2vh;font-weight:700;opacity:.9;margin-top:1.2vh}
+@media (prefers-reduced-motion:no-preference){
+  .cele-card{animation:cele-in .6s cubic-bezier(.2,1.6,.4,1)}
+  .cele-score{animation:cele-pop .9s .25s ease-out both}
+  @keyframes cele-in{0%{transform:scale(.4) rotate(-6deg);opacity:0}100%{transform:none;opacity:1}}
+  @keyframes cele-pop{0%{transform:scale(.3);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:none}}
+}

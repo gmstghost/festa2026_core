@@ -6,7 +6,7 @@ var esc = App.esc, fmtNum = App.fmtNum, $ = App.$, throttle = App.throttle, late
 
 function viewBoard() {
   setTheme('blue', 'board');
-  var st = { players: {}, scores: {} }, prev = {};
+  var st = { players: {}, scores: {} }, prev = {}, snap = null, party = App.celebrator();
   app.innerHTML =
     '<div class="board">' +
       '<header class="bd-head"><div><h1 class="bd-title">' + esc(C.settings.title) + '</h1></div>' +
@@ -45,7 +45,22 @@ function viewBoard() {
     }).join('');
   });
   later(C.db.on('players', function (v) { st.players = v || {}; render(); }));
-  later(C.db.on('scores', function (v) { st.scores = v || {}; render(); }));
+  later(C.db.on('scores', function (v) {
+    st.scores = v || {};
+    var next = App.scoreSnap(st.scores), ch = App.scoreChanges(snap, next);
+    snap = next;
+    if (ch.length) {
+      var rows = C.buildTable(st.players, st.scores), by = {};
+      rows.forEach(function (r) { by[r.sid] = r; });
+      ch.forEach(function (c) {
+        var g = GAMES.filter(function (x) { return x.id === c.gid; })[0], r = by[c.sid];
+        if (!g) return;
+        party.push({ sid: c.sid, name: C.nameOf(c.sid, st.players[c.sid]), score: c.score, game: g.name, color: g.color,
+          sub: r ? '총점 ' + fmtNum(r.total) + '점 · ' + r.rank + '위' : '' });
+      });
+    }
+    render();
+  }));
   later(C.onSettings(render));
 }
 

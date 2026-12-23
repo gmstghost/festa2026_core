@@ -6,7 +6,7 @@ var esc = App.esc, fmtNum = App.fmtNum, $ = App.$, throttle = App.throttle, late
 
 function viewGameBoard() {
   setTheme('blue', 'games');
-  var TOP = 10, st = { players: {}, scores: {} }, prev = null, ready = {};
+  var TOP = 10, st = { players: {}, scores: {} }, prev = null, ready = {}, snap = null, party = App.celebrator();
   app.innerHTML =
     '<div class="gboard">' +
       '<header class="bd-head"><div><h1 class="bd-title"></h1></div></header>' +
@@ -47,7 +47,19 @@ function viewGameBoard() {
     prev = seen;
   });
   later(C.db.on('players', function (v) { st.players = v || {}; ready.players = true; render(); }));
-  later(C.db.on('scores', function (v) { st.scores = v || {}; ready.scores = true; render(); }));
+  later(C.db.on('scores', function (v) {
+    st.scores = v || {}; ready.scores = true;
+    var next = App.scoreSnap(st.scores), ch = App.scoreChanges(snap, next);
+    snap = next;
+    ch.forEach(function (c) {
+      var g = GAMES.filter(function (x) { return x.id === c.gid; })[0];
+      if (!g) return;
+      var r = ranking(c.gid).filter(function (x) { return x.sid === c.sid; })[0];
+      party.push({ sid: c.sid, name: C.nameOf(c.sid, st.players[c.sid]), score: c.score, game: g.name, color: g.color,
+        sub: r ? g.name + ' ' + r.rank + '위' : '' });
+    });
+    render();
+  }));
   later(C.onSettings(render));
   render();
 }
