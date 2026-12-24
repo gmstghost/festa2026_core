@@ -13,14 +13,14 @@ function viewGameBoard() {
       '<div class="gb-cols" id="gb-cols" style="--n:' + GAMES.length + '"></div>' +
       '<a class="bd-exit" href="#/">나가기</a>' +
     '</div>';
-  /* 점수 높은 순. 동점이면 먼저 끝낸 학생이 위 (총점 전광판과 같은 규칙) */
+  /* 점수 높은 순. 동점이면 최근에 끝낸 학생이 위 (총점 전광판과 같은 규칙) */
   function ranking(gid) {
     var gs = st.scores[gid] || {};
     return Object.keys(gs).filter(function (sid) { return gs[sid] && gs[sid].status !== 'playing'; }).map(function (sid) {
-      return { sid: sid, name: C.nameOf(sid, st.players[sid]), score: Number(gs[sid].score) || 0, at: gs[sid].at || Infinity };
+      return { sid: sid, name: C.nameOf(sid, st.players[sid]), score: Number(gs[sid].score) || 0, at: gs[sid].at || 0 };
     }).sort(function (a, b) {
       if (b.score !== a.score) return b.score - a.score;
-      if (a.at !== b.at) return a.at - b.at;
+      if (a.at !== b.at) return b.at - a.at;
       return a.sid < b.sid ? -1 : 1;
     }).map(function (r, i, rows) {
       /* 동점이면 같은 순위 (1, 1, 3 ...) */

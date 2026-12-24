@@ -683,8 +683,8 @@
       var rows = Object.keys(map).map(function (k) { return map[k]; });
       rows.sort(function (a, b) {
         if (b.total !== a.total) return b.total - a.total;
-        var at = a.lastAt || Infinity, bt = b.lastAt || Infinity;
-        if (at !== bt) return at - bt;
+        var at = a.lastAt || 0, bt = b.lastAt || 0; /* 동점이면 최근에 끝낸 학생이 위 */
+        if (at !== bt) return bt - at;
         return a.sid < b.sid ? -1 : a.sid > b.sid ? 1 : 0;
       });
       /* 동점이면 같은 순위 (1, 1, 3 ...) */

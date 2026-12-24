@@ -11,7 +11,7 @@ App.adminTabs.rank = function (ctx) {
     return '<div class="toolbar"><input class="in" id="rank-q" type="search" placeholder="학번이나 이름 찾기" aria-label="학번이나 이름 찾기" value="' + esc(st.q) + '">' +
       '<label class="chk"><input type="checkbox" id="rank-all"' + (st.onlyAll ? ' checked' : '') + '> 모든 게임을 마친 학생만</label>' +
       '<span style="flex:1"></span><button type="button" class="btn primary" data-act="csv">순위표 CSV 받기</button></div>' +
-      '<p class="hint" style="margin:0 0 10px">총점 = 모든 게임 점수의 합. 동점이면 마지막 게임을 먼저 끝낸 학생이 위예요. 줄을 누르면 학생 조회로 가요.</p>' +
+      '<p class="hint" style="margin:0 0 10px">총점 = 모든 게임 점수의 합. 동점이면 마지막 게임을 가장 최근에 끝낸 학생이 위예요. 줄을 누르면 학생 조회로 가요.</p>' +
       '<div id="rank-live"></div>';
   }
   function bindRank() {
