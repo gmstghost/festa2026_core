@@ -47,10 +47,10 @@ window.BOOTH_CONFIG = {
      마지막 게임을 끝내는 순간 한 번 전광판에 축하 효과가 나옵니다.
   */
   prizes: [
-    { name: "최고",   min: 270, color: "#FFD83A" },
-    { name: "상",     min: 250, color: "#FF5C8A" },
-    { name: "중",     min: 210, color: "#2FD08A" },
-    { name: "하",     min: 170, color: "#4FC3FF" },
-    { name: "참가상", min: 100, color: "#B8C2FF" }
+    { name: "최고",   min: 230, color: "#FFD83A" },
+    { name: "상",     min: 200, color: "#FF5C8A" },
+    { name: "중",     min: 165, color: "#2FD08A" },
+    { name: "하",     min: 130, color: "#4FC3FF" },
+    { name: "참가상", min: 0, color: "#B8C2FF" }
   ]
 };
