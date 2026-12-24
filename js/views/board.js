@@ -43,12 +43,14 @@ function viewBoard() {
     rows.forEach(function (r) { prev[r.sid] = r.total; });
     var groups = PRIZES.map(function () { return []; });
     rows.forEach(function (r) { var t = allDone(r) ? tierOf(r.total) : -1; if (t >= 0) groups[t].push(r); });
+    /* 최근에 기록을 낸 학생부터 */
+    groups.forEach(function (g) { g.sort(function (a, b) { return b.lastAt - a.lastAt; }); });
     $('#bd-prize').innerHTML = PRIZES.map(function (p, i) {
       var list = groups[i], more = list.length - PRIZE_SHOW;
       return '<li style="--c:' + esc(p.color || '#FFD83A') + '">' +
         '<div class="pz-head"><span class="pz-name">' + esc(p.name) + '</span><span class="pz-count num">' + fmtNum(list.length) + '명</span></div>' +
         '<div class="pz-who">' + (list.length ? list.slice(0, PRIZE_SHOW).map(function (r) {
-          return '<span class="pz-chip">' + esc(r.name || r.sid) + '<b class="num">' + fmtNum(r.total) + '</b></span>';
+          return '<span class="pz-chip">' + (r.name ? esc(r.name) + '<b class="num">' + esc(r.sid) + '</b>' : '<b class="num">' + esc(r.sid) + '</b>') + '</span>';
         }).join('') + (more > 0 ? '<span class="pz-more">외 ' + fmtNum(more) + '명</span>' : '') : '<span class="pz-none">아직 없어요</span>') + '</div></li>';
     }).join('');
   });
